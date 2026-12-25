@@ -2,7 +2,7 @@
 import numpy as np
 from PIL import Image
 
-from trx.draw import LARGE, enlarge, pixel_stats, pixel_text, sprite, stamp
+from trx.draw import LARGE, enlarge, pixel_room, pixel_stats, pixel_text, sprite, stamp
 from trx.scene import is_wide
 
 # sky from top to bottom, far and near mountains, trees and their lit branches, and a colour for the window
@@ -61,12 +61,17 @@ LOGS = sprite([
 
 class Theme:
     name = "Campfire"
+    parts = ("time", "date", "weather", "cpu_use", "cpu", "gpu_use", "gpu", "ram")
     colours = {k: (k.capitalize(), v[5]) for k, v in SKIES.items()}
 
     def __init__(self, settings):
         self.r = np.random.default_rng(7)
         self.sky = SKIES[settings.get("colour") or "night"]
-        self.at = at = WIDE if is_wide(settings) else UPRIGHT
+        self.at = at = dict(WIDE if is_wide(settings) else UPRIGHT)
+        self.stats = pixel_room(settings)
+        lower = at["h"] - (self.stats + 4 if self.stats else 5) - at["soil"]  # less to write, more to see
+        at.update({k: at[k] + lower for k in ("ground", "soil", "base")}, tent=(at["tent"][0], at["tent"][1] + lower),
+                  cat=(at["cat"][0], at["cat"][1] + lower), trees=[(x, top + lower, bottom + lower) for x, top, bottom in at["trees"]])
         self.fx, self.fire_y, self.w = at["fx"], at["base"], at["w"]
         rough = self.r.random((16, 16)).astype(np.float32)
         self.noise = np.array(Image.fromarray(np.tile(rough, (3, 3))).resize((144, 144), Image.BICUBIC))[48:96, 48:96]
@@ -149,11 +154,15 @@ class Theme:
         if w and w["icon"] in ("rain", "snow", "storm"):
             self.fall(g, scene, w["icon"] == "snow")
         x, y, align = (7, 6, "left") if scene.wide else (40, 7, "centre")
-        pixel_text(g, x, y, scene.clock(), CREAM, LARGE, 2, align)
-        pixel_text(g, x, y + 19, now.strftime("%a ").upper() + str(now.day) + now.strftime(" %b").upper(), MUTED, align=align)
-        if w:
-            pixel_text(g, x, y + 27, scene.degrees(w["temp"]) + "°" + (" " + w["icon"].split("-")[0].upper() if covered else ""), MUTED, align=align)
-        pixel_stats(g, 67 if scene.wide else 98, scene, MUTED, (CREAM, WARM, HOT))
+        if scene.shows("time"):
+            pixel_text(g, x, y, scene.clock(), CREAM, LARGE, 2, align)
+            y += 19
+        if scene.shows("date"):
+            pixel_text(g, x, y, now.strftime("%a ").upper() + str(now.day) + now.strftime(" %b").upper(), MUTED, align=align)
+            y += 8
+        if w and scene.shows("weather"):
+            pixel_text(g, x, y, scene.degrees(w["temp"]) + "°" + (" " + w["icon"].split("-")[0].upper() if covered else ""), MUTED, align=align)
+        pixel_stats(g, self.at["soil"] + 2, scene, MUTED, (CREAM, WARM, HOT))
         return enlarge(g)
 
     draw_wide = draw

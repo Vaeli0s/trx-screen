@@ -8,6 +8,7 @@ Animated themes, live processor and graphics card (CPU and GPU) use and temperat
 
 - **Seven animated themes.** All of them show how busy and how hot your processor and graphics card are. The campfire grows as your processor heats up, and it rains there when it rains outside. The fish swim faster when your PC works harder. The flip clock really flips.
 - **All the numbers.** The *Stats* theme adds speed in GHz, power in watts, memory, video memory, and a lit column for every thread of your processor.
+- **Show only what you want.** Every theme has switches for the time, date, weather, use, temperatures and memory. Switch one off and the rest moves up to fill the page.
 - **Your own page.** Drag the clock, temperatures, weather and text where you want them. Pick sizes, colours and a background picture, and save the page as a file to share.
 - **Your own GIF.** Drop it on the window. GIF, moving WebP and moving PNG files work.
 - **Colours.** Every theme comes in 4 or 5 of them.

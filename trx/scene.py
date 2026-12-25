@@ -2,6 +2,9 @@
 import math
 
 COOL, WARM, HOT = 0, 1, 2
+# what people can switch on and off; a theme lists the ones it can show in "parts"
+PARTS = {"time": "Time", "date": "Date", "weather": "Weather", "cpu_use": "Processor use", "cpu": "Processor temperature", "cores": "Processor threads",
+         "gpu_use": "Graphics use", "gpu": "Graphics temperature", "speed": "Speed (GHz)", "power": "Power (watts)", "gpu_mem": "Video memory", "ram": "Memory"}
 
 
 def heat_zone(temp, hot_at, before=COOL):
@@ -17,6 +20,12 @@ def heat_zone(temp, hot_at, before=COOL):
 
 def fahrenheit(temp):
     return temp * 9 / 5 + 32
+
+
+def wants(settings, part):
+    """The same as scene.shows, for a theme that is being started and has no scene yet."""
+    show = settings.get("show")
+    return not isinstance(show, frozenset) or part in show
 
 
 def is_wide(settings):
@@ -45,10 +54,12 @@ class Scene:
     clock()        "14:05" or "2:05"
     degrees(temp)  "64", or "147" in Fahrenheit, or "--" when there is no reading
     percent(use)   "34%", or "--" when there is no reading
+
+    shows(part)    False when people switched this part of your theme off
     """
 
     def __init__(self, settings):
-        self.settings = settings
+        self.settings, self.show = settings, None
         self.t = self.dt = 0.0
         self.now = self.weather = None
         self.cpu = self.gpu = self.cpu_use = self.gpu_use = None
@@ -67,6 +78,14 @@ class Scene:
     @property
     def wide(self):
         return is_wide(self.settings)
+
+    def shows(self, part):
+        return self.show is None or part in self.show
+
+    def groups(self):
+        """[("cpu", use?, temperature?), ("gpu", ...)], without the ones that have both switched off."""
+        found = [(part, self.shows(part + "_use"), self.shows(part)) for part in ("cpu", "gpu")]
+        return [g for g in found if g[1] or g[2]]
 
     def clock(self):
         hour = self.now.hour

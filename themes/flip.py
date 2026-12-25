@@ -3,7 +3,8 @@ from functools import lru_cache
 
 from PIL import Image, ImageDraw
 
-from trx.draw import H, W, date_text, font, mix, round_mask, text, weather_icon
+from trx.draw import H, W, date_text, font, mix, round_mask, spread, text, weather_icon
+from trx.scene import is_wide, wants
 
 SLOT = (52, 38, 18)
 PLASTIC = {"mustard": (238, 176, 46), "tomato": (238, 118, 88), "mint": (128, 200, 178), "sky": (136, 186, 226), "cream": (234, 226, 208)}
@@ -26,6 +27,7 @@ def card(ch, w, h, size, colour):
 
 class Theme:
     name = "Flip clock"
+    parts = ("time", "date", "weather", "cpu_use", "cpu", "gpu_use", "gpu", "ram")
     colours = {k: (k.capitalize(), v) for k, v in PLASTIC.items()}
 
     def __init__(self, settings):
@@ -33,7 +35,10 @@ class Theme:
         self.body = PLASTIC[settings.get("colour") or "mustard"]
         self.edge = (214, 150, 28) if self.body == PLASTIC["mustard"] else mix(self.body, SLOT, .22)
         self.pale = (255, 238, 205) if self.body != PLASTIC["cream"] else (255, 253, 247)
-        self.base = None
+        self.size = (H, W) if is_wide(settings) else (W, H)
+        self.wanted = lambda part: wants(settings, part)
+        self.plan()
+        self.base = self.make_base()
         self.held, self.hold_until = {}, {}
 
     def fps(self, scene):
@@ -66,74 +71,89 @@ class Theme:
                     out.paste(part.point(lambda v: round(v * (.65 + k * .35))), (0, half))
         im.paste(out, (x, y), round_mask(w, h, max(6, w // 9)))
 
-    def make_base(self, size, slots, labels):
-        im = Image.new("RGB", size, self.body)
+    def plan(self):
+        """Where every part begins, spread evenly over the page. Parts that are switched off leave no gap."""
+        want, wide = self.wanted, self.size[0] > 400
+        self.groups = [p for p in ("cpu", "gpu") if want(p) or want(p + "_use")]
+        blocks = [("time", 175)] * want("time") + [("line", 22)] * (want("date") or want("weather"))
+        if not wide:
+            blocks += [("groups", 122)] * bool(self.groups)
+        blocks += [("seconds", 4)] * want("time") + [("ram", 38)] * want("ram")
+        self.at = dict(zip([k for k, _ in blocks], spread([h for _, h in blocks], 0, self.size[1], 40)))
+        self.left = 0 if not wide or self.groups else 80  # first column of the part with the clock
+        if not wide:
+            self.slots = [((14, 176) if len(self.groups) == 2 else (94,))[i] for i in range(len(self.groups))]
+            self.slots = {p: (x, self.at["groups"], 132) for p, x in zip(self.groups, self.slots)}
+        elif blocks:  # beside the clock, under each other
+            self.slots = {p: (328, y, 144) for p, y in zip(self.groups, spread([122] * len(self.groups), 0, W))}
+        else:
+            self.slots = {p: (x, 99, 144) for p, x in zip(self.groups, (72, 264) if len(self.groups) == 2 else (168,))}
+
+    def make_base(self):
+        im = Image.new("RGB", self.size, self.body)
         d = ImageDraw.Draw(im)
-        for box in slots:
-            w, h = box[2] - box[0] + 1, box[3] - box[1] + 1
-            im.paste(self.edge, (box[0], box[1] + 2), round_mask(w, h, 16))
-            im.paste(SLOT, box[:2], round_mask(w, h, 16))
-        for xy, name in labels:
-            text(d, xy, name, "din-bold", 18, SLOT)
+        boxes = [(self.left + 8, self.at[k], 304, 175) for k in self.at if k == "time"] + [(x, y + 21, w, 101) for x, y, w in self.slots.values()]
+        for x, y, w, h in boxes:
+            im.paste(self.edge, (x, y + 2), round_mask(w, h, 16))
+            im.paste(SLOT, (x, y), round_mask(w, h, 16))
+        for part, (x, y, _) in self.slots.items():
+            text(d, (x + 4, y + 12), {"cpu": "Processor", "gpu": "Graphics"}[part], "din-bold", 18, SLOT)
+        if "ram" in self.at:
+            text(d, (self.left + 18, self.at["ram"] + 13), "Memory", "din-bold", 18, SLOT)
         return im
 
     def draw(self, scene):
-        self.base = self.base or self.make_base((W, H), ((8, 22, 311, 196), (14, 276, 145, 376), (176, 276, 307, 376)),
-                                                (((18, 264), "Processor"), ((180, 264), "Graphics"), ((18, 440), "Memory")))
         im = self.base.copy()
         d = ImageDraw.Draw(im)
-        self.time_and_date(im, d, scene, 226)
-        self.temperature(im, d, scene, "cpu", (22, 80), 284, 56, 264)
-        self.temperature(im, d, scene, "gpu", (184, 242), 284, 56, 264)
-        self.memory(d, scene, 440)
-        self.seconds(d, scene, 400)
+        if "time" in self.at:
+            for i, ch in enumerate(scene.clock().replace(":", "").rjust(4)):
+                self.flip(im, "t%d" % i, ch, self.left + 16 + i * 71 + (i > 1) * 6, self.at["time"] + 10, 68, 154, 118, INK, scene)
+            self.seconds(d, scene, self.left, self.at["seconds"])
+        if "line" in self.at:
+            self.date_and_weather(im, d, scene, self.left, self.at["line"] + 18)
+        for part, (x, y, w) in self.slots.items():
+            self.numbers(im, d, scene, part, x + 8, y + 29, (w - 20) // 2, y + 12)
+        if "ram" in self.at:
+            self.memory(d, scene, self.left, self.at["ram"] + 13)
         return im
 
-    def draw_wide(self, scene):
-        self.base = self.base or self.make_base((H, W), ((8, 20, 311, 194), (328, 42, 471, 142), (328, 190, 471, 290)),
-                                                (((332, 33), "Processor"), ((332, 181), "Graphics"), ((18, 274), "Memory")))
-        im = self.base.copy()
-        d = ImageDraw.Draw(im)
-        self.time_and_date(im, d, scene, 224, top=30)
-        self.temperature(im, d, scene, "cpu", (336, 402), 50, 62, 33)
-        self.temperature(im, d, scene, "gpu", (336, 402), 198, 62, 181)
-        self.memory(d, scene, 274)
-        self.seconds(d, scene, 241)
-        return im
+    draw_wide = draw  # the same drawing; plan() chose where everything goes
 
-    def time_and_date(self, im, d, scene, y, top=32):
-        for i, ch in enumerate(scene.clock().replace(":", "").rjust(4)):
-            self.flip(im, "t%d" % i, ch, 16 + i * 71 + (i > 1) * 6, top, 68, 154, 118, INK, scene)
-        text(d, (18, y), date_text(scene.now), "din-bold", 18, SLOT)
-        if scene.weather:
-            text(d, (304, y), scene.degrees(scene.weather["temp"]) + "°", "din-bold", 20, SLOT, "rs")
+    def date_and_weather(self, im, d, scene, left, y):
+        if scene.shows("date"):
+            text(d, (left + 18, y), date_text(scene.now), "din-bold", 18, SLOT)
+        if scene.weather and scene.shows("weather"):
+            right = left + (304 if scene.shows("date") else 88)
+            text(d, (right, y), scene.degrees(scene.weather["temp"]) + "°", "din-bold", 20, SLOT, "rs")
             icon = weather_icon(scene.weather["icon"], 28, self.pale, (112, 84, 40))
-            im.paste(icon, (234, y - 22), icon)
+            im.paste(icon, (right - 70, y - 22), icon)
 
-    def temperature(self, im, d, scene, part, xs, y, w, label_y):
+    def numbers(self, im, d, scene, part, x, y, w, label_y):
+        """Two cards with the temperature, or with the use when the temperature is switched off."""
+        heat, use = scene.shows(part), getattr(scene, part + "_use")
         if scene.t >= self.hold_until.get(part, -1) or not scene.animate:  # a new one every 3 seconds, or the cards never rest
-            self.held[part], self.hold_until[part] = getattr(scene, part), scene.t + 3
-        temp, use = self.held[part], getattr(scene, part + "_use")
-        if scene.settings.get("unit") == "f":  # Fahrenheit needs three cards in the same space
-            digits, gap = scene.degrees(temp).rjust(3), 3
-            cw = (xs[1] + w - xs[0] - 2 * gap) // 3
-            cards, size = [(xs[0] + i * (cw + gap), cw) for i in range(3)], 54
+            self.held[part], self.hold_until[part] = getattr(scene, part) if heat else use, scene.t + 3
+        value, both = self.held[part], 2 * w + 4
+        if heat and scene.settings.get("unit") == "f":
+            digits = scene.degrees(value).rjust(3)
         else:
-            digits, cards, size = "--" if temp is None else "%2d" % min(99, round(temp)), [(x, w) for x in xs], 66
-        for i, (x, cw) in enumerate(cards):
-            self.flip(im, part + str(i), digits[i], x, y, cw, 84, size, TINT[getattr(scene, part + "_zone")], scene)
-        text(d, (xs[1] + w + 1, label_y), "–" if use is None else "%d%%" % round(use), "din", 17, SLOT, "rs")
+            digits = "--" if value is None else "%2d" % round(value)
+        cw, size = (w, 66) if len(digits) == 2 else ((both - 6) // 3, 54)  # Fahrenheit and 100 need three cards in the same space
+        step = (both - cw) // (len(digits) - 1)
+        for i, ch in enumerate(digits):
+            self.flip(im, part + str(i), ch, x + i * step, y, cw, 84, size, TINT[getattr(scene, part + "_zone") if heat else 0], scene)
+        text(d, (x + both + 1, label_y), "%" if not heat else scene.percent(use) if scene.shows(part + "_use") else "", "din", 17, SLOT, "rs")
 
-    def memory(self, d, scene, y):
-        x0, x1 = 18, 303
+    def memory(self, d, scene, left, y):
+        x0, x1 = left + 18, left + 303
         text(d, (x1, y), "%d of %d GB" % (round(scene.ram_used), round(scene.ram_total)), "din", 17, SLOT, "rs")
         lit = round(24 * scene.ram)
         for i in range(24):
             x = x0 + i * (x1 - x0 + 3) / 24
             d.rounded_rectangle((x, y + 12, x + 8, y + 24), 2, fill=SLOT if i < lit else self.edge)
 
-    def seconds(self, d, scene, y):
+    def seconds(self, d, scene, left, y):
         """A thin line that fills once a minute."""
         s = scene.now.second + (scene.now.microsecond / 1e6 if scene.animate else 0)
-        d.rectangle((18, y, 303, y + 3), fill=self.edge)
-        d.rectangle((18, y, 18 + round(285 * s / 60), y + 3), fill=SLOT)
+        d.rectangle((left + 18, y, left + 303, y + 3), fill=self.edge)
+        d.rectangle((left + 18, y, left + 18 + round(285 * s / 60), y + 3), fill=SLOT)

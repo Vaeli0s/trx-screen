@@ -1,8 +1,8 @@
 """A fish tank. Fish swim faster when the processor works, bubbles rise from the sunken chip, and memory is the water level."""
 import numpy as np
 
-from trx.draw import LARGE, enlarge, pixel_stats, pixel_text, sprite, stamp
-from trx.scene import is_wide
+from trx.draw import LARGE, enlarge, pixel_room, pixel_stats, pixel_text, sprite, stamp
+from trx.scene import is_wide, wants
 
 INK = (72, 52, 68)
 # wall and its stripes, the clock and the date on it, and the water from top to bottom
@@ -14,10 +14,10 @@ ROOMS = {
 SURFACE, SAND, SAND_DARK, SAND_LIGHT = (206, 246, 240), (244, 212, 150), (222, 182, 118), (252, 230, 180)
 WARM, HOT = (206, 104, 12), (206, 40, 49)
 SAND_INK = (150, 104, 60)
-# where everything goes: grid size, first row of the sand, water level when all memory is free and how far it can drop,
+# where everything goes: grid size, how far the water can drop when memory fills up,
 # weeds (left, height, phase), rock, chip, and where the bubbles start
-UPRIGHT = dict(w=80, h=120, sand=96, full=31, drop=22, weeds=((5, 19, 0), (10, 12, 2), (73, 22, 1), (68, 11, 3)), rock=54, chip=23)
-WIDE = dict(w=120, h=80, sand=65, full=22, drop=13, weeds=((5, 19, 0), (10, 12, 2), (112, 23, 1), (107, 11, 3), (70, 9, 4)), rock=88, chip=36)
+UPRIGHT = dict(w=80, h=120, drop=22, weeds=((5, 19, 0), (10, 12, 2), (73, 22, 1), (68, 11, 3)), rock=54, chip=23)
+WIDE = dict(w=120, h=80, drop=13, weeds=((5, 19, 0), (10, 12, 2), (112, 23, 1), (107, 11, 3), (70, 9, 4)), rock=88, chip=36)
 
 
 def fish(body, belly, fin, eye=(34, 30, 48)):
@@ -57,13 +57,20 @@ ROCK = sprite(["...rrr....", "..rRRRrr..", ".rRRRRRRr.", "rRRRRrRRRr", "rRRRRRRR
 
 class Theme:
     name = "Aquarium"
+    parts = ("time", "date", "weather", "cpu_use", "cpu", "gpu_use", "gpu", "ram")
     colours = {k: (k.capitalize(), v[0]) for k, v in ROOMS.items()}
 
     def __init__(self, settings):
         self.r = np.random.default_rng(3)
         self.room = ROOMS[settings.get("colour") or "peach"]
         self.at = WIDE if is_wide(settings) else UPRIGHT
-        self.w, self.sand = self.at["w"], self.at["sand"]
+        rows = pixel_room(settings)
+        time, small = wants(settings, "time"), wants(settings, "date") + wants(settings, "weather")
+        if is_wide(settings):  # nothing written on the wall, so the water can come higher
+            self.full = 22 if time or small == 2 else 14 if small else 6
+        else:
+            self.full = 31 if time else 18 if small else 8
+        self.w, self.sand = self.at["w"], self.at["h"] - (rows + 4 if rows else 6)  # less to write, more water
         self.fish = [[float(self.r.random() * (self.w - 10)), k, 1 if i % 2 else -1, float(self.r.random() * 6), .7 + .5 * float(self.r.random())] for i, k in enumerate((0, 1, 2, 3, 4))]
         self.bubbles = []
 
@@ -78,20 +85,23 @@ class Theme:
         g[:, ::8] = WALL_LINE
         now, w, t = scene.now, scene.weather, scene.t
         date, month = now.strftime("%a ").upper() + str(now.day), now.strftime(" %b").upper()
+        w, dated = w if scene.shows("weather") else None, scene.shows("date")
+        if scene.shows("time"):
+            pixel_text(g, 6 if scene.wide else 40, 4 if scene.wide else 5, scene.clock(), CLOCK_INK, LARGE, 2, "left" if scene.wide else "centre")
         if scene.wide:
-            pixel_text(g, 6, 4, scene.clock(), CLOCK_INK, LARGE, 2)
-            pixel_text(g, 114, 5, date + month, PALE_INK, align="right")
+            if dated:
+                pixel_text(g, 114, 5, date + month, PALE_INK, align="right")
             if w:
-                pixel_text(g, 114, 13, scene.degrees(w["temp"]) + "°", PALE_INK, align="right")
+                pixel_text(g, 114, 13 if dated else 5, scene.degrees(w["temp"]) + "°", PALE_INK, align="right")
         else:
-            pixel_text(g, 40, 5, scene.clock(), CLOCK_INK, LARGE, 2, "centre")
-            if w:
-                pixel_text(g, 15, 22, date, PALE_INK)
-                pixel_text(g, 65, 22, scene.degrees(w["temp"]) + "°", PALE_INK, align="right")
-            else:
-                pixel_text(g, 40, 22, date + month, PALE_INK, align="centre")
+            y = 22 if scene.shows("time") else 8
+            if w and dated:
+                pixel_text(g, 15, y, date, PALE_INK)
+                pixel_text(g, 65, y, scene.degrees(w["temp"]) + "°", PALE_INK, align="right")
+            elif w or dated:
+                pixel_text(g, 40, y, date + month if dated else scene.degrees(w["temp"]) + "°", PALE_INK, align="centre")
         # more free memory means more water: the level is what is left
-        top = int(round(at["full"] + at["drop"] * scene.soft("ram")))
+        top = int(round(self.full + at["drop"] * scene.soft("ram")))
         depth = SAND_Y - top
         for y in range(top, SAND_Y):
             k = (y - top) / depth * (len(WATER) - 1)
@@ -112,7 +122,7 @@ class Theme:
         stamp(g, ROCK, at["rock"], SAND_Y - 4), stamp(g, CHIP, at["chip"], SAND_Y - 9)
         self.rise(g, scene, top)
         self.swim(g, scene, top)
-        pixel_stats(g, 67 if scene.wide else 98, scene, SAND_INK, (INK, WARM, HOT))
+        pixel_stats(g, self.sand + 2, scene, SAND_INK, (INK, WARM, HOT))
         return enlarge(g)
 
     draw_wide = draw

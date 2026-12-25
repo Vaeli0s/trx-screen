@@ -19,12 +19,22 @@ def colour_of(name, theme, settings):
     return chosen if chosen in choices else next(iter(choices), None)
 
 
+def shown(name, theme, settings):
+    """The parts people want to see. None when the theme does not let them choose."""
+    parts, chosen = getattr(theme, "parts", ()), settings.get("show", {}).get(name, {})
+    return frozenset(p for p in parts if chosen.get(p, p not in getattr(theme, "extra", ()))) if parts else None
+
+
 def make(name, theme, settings):
-    return theme(dict(settings, colour=colour_of(name, theme, settings)))
+    show = shown(name, theme, settings)
+    made = theme(dict(settings, colour=colour_of(name, theme, settings), show=show))
+    made.show = show
+    return made
 
 
 def picture(theme, scene):
     """The page to show: 320 x 480, or 480 x 320 when the screen lies on its side."""
+    scene.show = getattr(theme, "show", None)
     if not scene.wide:
         return theme.draw(scene)
     if hasattr(theme, "draw_wide"):

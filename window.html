@@ -58,9 +58,10 @@ select{flex:1;min-width:0;font:inherit;color:inherit;padding:8px 11px;border:1px
 .swatches label{display:flex;align-items:center;gap:7px;padding:8px;border:1px solid var(--line);border-radius:9px;font-weight:500;cursor:pointer;transition:border-color .16s,background .16s}
 .swatches label:hover{background:var(--panel)}
 .swatches label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
-.swatches i{width:18px;height:18px;border-radius:6px;flex:none}
+.swatches i{width:18px;height:18px;border-radius:6px;flex:none;box-shadow:inset 0 0 0 1px oklch(24% .02 262/.16)}
 .swatches input{position:absolute;opacity:0;pointer-events:none}
 .city{display:flex;gap:8px}
+#parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0 32px;margin-top:4px} #parts .switch{padding:7px 0;font-weight:500} .switch input:hover{filter:brightness(.94)}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:0 20px} .two{grid-template-columns:repeat(2,1fr)}
 .colour{display:flex;align-items:center;gap:10px;font-weight:600} input[type=color]{appearance:none;flex:none;width:44px;height:34px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--paper);cursor:pointer} input[type=color]:hover{border-color:var(--soft)}
 input[type=color]::-webkit-color-swatch-wrapper{padding:0} input[type=color]::-webkit-color-swatch{border:0;border-radius:5px;outline:1px solid oklch(24% .02 262/.14);outline-offset:-1px}
@@ -111,7 +112,6 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
         <div class="three"><label><input type="radio" name="gifsize" value="smooth">Smoother</label><label><input type="radio" name="gifsize" value="balanced">In between</label><label><input type="radio" name="gifsize" value="large">Larger</label></div>
         <p class="hint">This screen is slow, so a larger picture moves less smoothly.</p>
       </fieldset>
-      <div class="row"><label class="switch" for="stats"><span>Show time, use and temperatures with it</span><input type="checkbox" role="switch" id="stats"></label></div>
     </div>
     <div data-for="mine">
       <div class="row">
@@ -133,6 +133,7 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
         <p class="hint" id="page-hint" role="status">Send the file to a friend, or keep several pages.</p>
       </div>
     </div>
+    <fieldset class="row" id="parts-row"><legend>Show</legend><div id="parts"></div></fieldset>
     <fieldset class="row" id="colours-row"><legend>Colour</legend><div class="swatches" id="colours"></div></fieldset>
     <h2>Screen</h2>
     <div class="row">
@@ -174,8 +175,13 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
 const $=id=>document.getElementById(id), token="__TOKEN__", about=__ABOUT__; let closed=false, timer, typing=false, waiting={}, seen={};
 const fits=(n,v)=>document.querySelector(`[name=${n}][value="${CSS.escape(v)}"]`), theme=()=>(document.querySelector("[name=theme]:checked")||{}).value;
 for(const t of about.themes){const l=document.createElement("label"),i=document.createElement("input"),p=document.createElement("img");i.type="radio";i.name="theme";i.value=t.id;p.alt="";p.onerror=()=>{if((p.tries=(p.tries||0)+1)<5)setTimeout(()=>p.src=p.src,700*p.tries)};p.dataset.theme=t.id;l.append(i,p,t.name);$("themes").append(l);i.onchange=()=>{options(t.id);save(()=>({theme:t.id}));hurry()}}
-const options=id=>{const has=(about.themes.find(t=>t.id===id)||{options:[]}).options;document.querySelectorAll("[data-for]").forEach(e=>e.hidden=!has.includes(e.dataset.for));swatches(id)};
-let colours={};
+const options=id=>{const has=(about.themes.find(t=>t.id===id)||{options:[]}).options;document.querySelectorAll("[data-for]").forEach(e=>e.hidden=!has.includes(e.dataset.for));switches(id);swatches(id)};
+let colours={},shown={};
+const parts=id=>(about.themes.find(t=>t.id===id)||{parts:[]}).parts, showing=(id,part)=>{const p=parts(id).find(p=>p[0]===part);return p?(shown[id]||{})[part]??p[2]:true};
+function switches(id){const all=parts(id);$("parts-row").hidden=!all.length;
+  if($("parts").dataset.of!==id){$("parts").dataset.of=id;const left=["time","date","weather","ram","gpu_mem","speed","power"];
+    $("parts").replaceChildren(...[p=>left.includes(p),p=>!left.includes(p)].map(side=>{const box=document.createElement("div");box.append(...all.filter(p=>side(p[0])).map(([part,name])=>{const l=document.createElement("label"),s=document.createElement("span"),i=document.createElement("input");l.className="switch";s.textContent=name;i.type="checkbox";i.setAttribute("role","switch");i.dataset.part=part;l.append(s,i);i.onchange=()=>{shown[id]={...shown[id],[part]:i.checked};save(()=>({show:{...shown}}));hurry()};return l}));return box}))}
+  for(const i of $("parts").querySelectorAll("input"))i.checked=showing(id,i.dataset.part)}
 function swatches(id){const t=about.themes.find(t=>t.id===id),all=t?t.colours:[];$("colours-row").hidden=!all.length;if($("colours").dataset.of!==id){$("colours").dataset.of=id;$("colours").replaceChildren(...all.map(([key,name,rgb])=>{const l=document.createElement("label"),i=document.createElement("input"),c=document.createElement("i");i.type="radio";i.name="colour";i.value=key;c.style.background=`rgb(${rgb.join(" ")})`;l.append(i,c,name);i.onchange=()=>{colours[id]=key;save(()=>({colours:{...colours}}))};return l}))}const now=all.length&&fits("colour",colours[id]||all[0][0]);if(now)now.checked=true}
 for(const s of ["night-from","night-to"])for(let h=0;h<24;h++)$(s).append(new Option("",h));
 $("version").textContent=", version "+about.version;$("model").append(new Option("Find it for me","auto"),...about.screens.map(([k,n])=>new Option(n,k)));
@@ -183,14 +189,14 @@ function pictures(st){$("themes").classList.toggle("wide",st.settings.turn%180==
 const api=async(path,body)=>{const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Token":token,"Content-Type":"application/json"},body:body&&JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r.json()};
 const paint=el=>el.style.setProperty("--at",(el.value-el.min)/(el.max-el.min)*100+"%");
 function labels(){$("brightness-out").textContent=$("brightness").value+"%";const f=fits("unit","f").checked,deg=v=>(f?Math.round(v*9/5+32)+"°F":v+"°C");$("hot-out").textContent=deg(+$("hot").value);$("hot-hint").textContent=`Orange starts at ${deg($("hot").value-5)}.`;$("dim-out").textContent=$("dim").value+"%";paint($("dim"));paint($("brightness"));paint($("hot"));$("night-more").hidden=!$("night").checked;const twelve=fits("clock","12").checked;for(const s of ["night-from","night-to"])for(const o of $(s).options)o.textContent=twelve?`${o.value%12||12}:00 ${o.value<12?"am":"pm"}`:String(o.value).padStart(2,"0")+":00"}
-function fill(s){$("brightness").value=s.brightness;$("hot").value=s.hot_at;$("moving").checked=s.animations;$("stats").checked=s.gif_stats;$("night").checked=s.night;$("night-from").value=s.night_from;$("night-to").value=s.night_to;$("dim").value=s.night_brightness;$("model").value=s.screen;colours={...s.colours};for(const [n,v] of [["unit",s.unit],["clock",s.clock],["gifsize",s.gif_size],["theme",s.theme]]){const e=fits(n,v);if(e)e.checked=true}options(s.theme);if(!typing)$("city").value=s.city;labels()}
+function fill(s){$("brightness").value=s.brightness;$("hot").value=s.hot_at;$("moving").checked=s.animations;$("night").checked=s.night;$("night-from").value=s.night_from;$("night-to").value=s.night_to;$("dim").value=s.night_brightness;$("model").value=s.screen;colours={...s.colours};shown={...s.show};for(const [n,v] of [["unit",s.unit],["clock",s.clock],["gifsize",s.gif_size],["theme",s.theme]]){const e=fits(n,v);if(e)e.checked=true}options(s.theme);if(!typing)$("city").value=s.city;labels()}
 const words={on:["on","Showing on your screen"],busy:["problem","Another app is using the screen. Close it to show this page."],missing:["problem","Screen not found. Check its USB cable, or choose your screen in the list."],frozen:["problem","The screen stopped answering. Unplug its USB cable, wait 5 seconds, then plug it back in."],starting:["","Connecting to the screen"]};
 function list(st){const want=st.gifs.join("\n");if($("gif").dataset.list!==want){$("gif").dataset.list=want;$("gif").replaceChildren(...st.gifs.map(g=>new Option(g.replace(/\.[^.]+$/,""),g)))}$("gif").disabled=!st.gifs.length;if(document.activeElement!==$("gif"))$("gif").value=st.settings.gif;if(!busy&&st.note&&$("gif-hint").textContent!==st.note)$("gif-hint").textContent=st.note}
 let busy=false,saved=0,turn=0,spins=0;
 function face(t){turn=t;$("way").textContent={0:"Upright",90:"On its side",180:"Upside down",270:"On its other side"}[t]}
 function show(st){const now=fits("theme",st.settings.theme);if(now&&!now.checked&&Date.now()-saved>2500){now.checked=true;options(st.settings.theme)} // changed from the tray icon
   if(Date.now()-saved>2500||!$("way").textContent)face(st.settings.turn);
-  list(st);pictures(st);fresh(st);$("model-hint").textContent=st.settings.screen==="auto"&&st.status==="on"&&st.screen?`Found: ${st.screen}`:"Choose it by hand only if it is not found or the picture is wrong.";$("restart").disabled=st.status==="starting";let [c,t]=words[st.status];if(st.dropping&&st.status!=="on"){c="problem";t="The screen keeps disconnecting. Try another USB port or cable, then click Restart the screen."}else if(st.calm&&st.status==="on"){c="problem";t="Animations are paused because the screen kept disconnecting. Turn them off and on to try again."}else if(st.broken){c="problem";t="The theme "+st.broken+" has a mistake in it. Look in log.txt."}else if(st.status==="on"&&!st.afterburner){c="problem";t="Open MSI Afterburner to see the processor temperature."}else if(st.status==="on"&&st.weather_error&&!st.weather&&st.settings.city){c="problem";t="No weather yet. Check the internet connection."}$("status").className=c;if($("status").textContent!==t)$("status").textContent=t}
+  list(st);pictures(st);fresh(st);$("model-hint").textContent=st.settings.screen==="auto"&&st.status==="on"&&st.screen?`Found: ${st.screen}`:"Choose it by hand only if it is not found or the picture is wrong.";$("restart").disabled=st.status==="starting";let [c,t]=words[st.status];if(st.dropping&&st.status!=="on"){c="problem";t="The screen keeps disconnecting. Try another USB port or cable, then click Restart the screen."}else if(st.calm&&st.status==="on"){c="problem";t="Animations are paused because the screen kept disconnecting. Turn them off and on to try again."}else if(st.broken){c="problem";t="The theme "+st.broken+" has a mistake in it. Look in log.txt."}else if(st.status==="on"&&!st.afterburner&&showing(st.settings.theme,"cpu")){c="problem";t="Open MSI Afterburner to see the processor temperature."}else if(st.status==="on"&&st.weather_error&&!st.weather&&st.settings.city){c="problem";t="No weather yet. Check the internet connection."}$("status").className=c;if($("status").textContent!==t)$("status").textContent=t}
 function gone(title,text){closed=true;document.body.classList.add("closed");$("gone-title").textContent=title;$("gone-text").textContent=text;setTimeout(()=>setInterval(()=>fetch("/hello").then(r=>r.ok&&location.reload()).catch(()=>{}),2000),6000)}
 async function tick(){if(closed)return;if(!document.hidden){try{show(await api("/state"));}catch{if(!closed)gone("TRX Screen is not running","Start it again with its shortcut, then close this window.")}}setTimeout(tick,1000)}
 let filming,soon=false,lastPicture="";
@@ -267,7 +273,6 @@ async function add(file){if(!file||busy)return;if(file.size>40*1024*1024){$("gif
 $("add").onclick=()=>$("file").click();$("file").onchange=()=>add($("file").files[0]);
 $("folder").onclick=()=>api("/folder",{}).catch(()=>{});
 $("gif").onchange=()=>save(()=>({gif:$("gif").value}));
-$("stats").onchange=()=>save(()=>({gif_stats:$("stats").checked}));
 $("night").onchange=()=>{labels();save(()=>({night:$("night").checked}))};
 $("night-from").onchange=()=>save(()=>({night_from:+$("night-from").value}));$("night-to").onchange=()=>save(()=>({night_to:+$("night-to").value}));
 $("dim").oninput=()=>{labels();save(()=>({night_brightness:+$("dim").value}))};

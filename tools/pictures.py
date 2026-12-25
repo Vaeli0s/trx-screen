@@ -21,7 +21,7 @@ from trx.draw import round_mask  # noqa: E402
 from trx.scene import Scene, heat_zone  # noqa: E402
 
 SETTINGS = {"colours": {}, "unit": "c", "clock": "24", "hot_at": 85, "city": "Paris", "gif": "planet.gif", "gif_size": "balanced",
-            "gif_stats": True, "turn": 0, "pages": pages.start()}
+            "turn": 0, "pages": pages.start()}
 EVERY = 0.1  # seconds between pictures
 
 

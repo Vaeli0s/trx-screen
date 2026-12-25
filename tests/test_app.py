@@ -4,6 +4,7 @@ import io
 import os
 import sys
 import tempfile
+import time
 import unittest
 
 import numpy as np
@@ -15,7 +16,7 @@ import app  # noqa: E402
 import themes  # noqa: E402
 from trx import gifs, lcd, pages, screens, sensors, tray  # noqa: E402
 from trx.tray import Tray  # noqa: E402
-from trx.scene import COOL, HOT, WARM, Scene, heat_zone  # noqa: E402
+from trx.scene import COOL, HOT, PARTS, WARM, Scene, heat_zone  # noqa: E402
 
 SETTINGS = dict(app.DEFAULTS, city="Paris")
 
@@ -159,6 +160,9 @@ class Drawing(unittest.TestCase):
                     seen.append(themes.picture(t, scene).tobytes())
                 self.assertNotEqual(*seen, (name, turn))
 
+    def test_every_choice_of_what_to_show(self):
+        choices(self, [n for n in themes.load_all() if n not in ("gif", "stats")])
+
     def test_every_colour(self):
         scene = Scene(SETTINGS)
         scene.step(dt.datetime(2026, 12, 31, 9, 5), 0.1, False)
@@ -195,6 +199,84 @@ class Drawing(unittest.TestCase):
             zone = heat_zone(temp, 85, zone)
             seen.append(zone)
         self.assertEqual(seen, [COOL, WARM, WARM, WARM, COOL, WARM, HOT, HOT, HOT, WARM, COOL])
+
+
+def choices(test, names):
+    """Everything on, one part off, only one part on, and nothing at all: each choice fits the page and each switch does something."""
+    for name in names:
+        theme = themes.load_all()[name]
+        parts = getattr(theme, "parts", ())
+        for part in parts:
+            test.assertIn(part, PARTS)
+        sets = [frozenset(parts), frozenset()] + [frozenset(parts) - {p} for p in parts] + [frozenset({p}) for p in parts]
+        for turn, empty in ((0, False), (90, False), (0, True), (90, True)) if parts else ():
+            seen = {}
+            for on in sets:
+                s = dict(SETTINGS, turn=turn, animations=False, show={name: {p: p in on for p in parts}})
+                t, scene = themes.make(name, theme, s), Scene(s)
+                if hasattr(t, "loader"):
+                    t.loader.join(30)
+                if not empty:
+                    scene.example(3)
+                    scene.weather = {"temp": 18, "icon": "partly"}
+                scene.step(dt.datetime(2026, 12, 31, 9, 5), 0.1, False)
+                im = themes.picture(t, scene)
+                test.assertEqual(im.size, (480, 320) if turn else (320, 480), (name, turn, on))
+                seen[on] = im.tobytes()
+            if not empty:
+                for p in parts:
+                    test.assertNotEqual(seen[frozenset(parts)], seen[frozenset(parts) - {p}], (name, turn, p, "off"))
+                    test.assertNotEqual(seen[frozenset()], seen[frozenset({p})], (name, turn, p, "alone"))
+
+
+class Choices(unittest.TestCase):
+    def test_gif(self):
+        choices(self, ["gif"])
+
+    def test_stats(self):
+        choices(self, ["stats"])
+
+    def test_a_switch_does_not_stop_the_gif(self):
+        s = dict(SETTINGS, animations=True)
+        first, scene, begin = themes.make("gif", app.THEMES["gif"], s), Scene(s), dt.datetime(2026, 12, 31, 9, 5)
+        first.loader.join(30)
+        scene.step(begin, 0.1, True)
+        before = themes.picture(first, scene)
+        real, gifs.open_clip = gifs.open_clip, lambda *a: time.sleep(.5) or real(*a)
+        try:
+            for turn in (0, 90):
+                off = dict(s, turn=turn, show={"gif": dict.fromkeys(first.parts, False)})
+                after, scene = themes.make("gif", app.THEMES["gif"], off), Scene(off)
+                scene.step(begin, 0.1, True)
+                im = themes.picture(after, scene)
+                self.assertIsNone(after.clip)  # the new size is not ready yet
+                self.assertGreater(len(im.getcolors(1 << 18)), 8)  # and the planet is still there
+                after.loader.join(30)
+                scene.step(begin, 0.1, True)
+                self.assertNotEqual(themes.picture(after, scene).tobytes(), before.tobytes())
+        finally:
+            gifs.open_clip = real
+
+    def test_settings(self):
+        gif, old = app.THEMES["gif"], app.DEFAULTS
+        self.assertEqual(themes.shown("gif", gif, old), frozenset(gif.parts) - {"ram", "gpu_mem"})
+        self.assertIsNone(themes.shown("mine", app.THEMES["mine"], old))
+        s = app.clean({"show": {"gif": {"ram": True, "date": False, "speed": True, "time": 0}, "mine": {"time": False}, "nope": {"time": False}, "tubes": 5}}, old)
+        self.assertEqual((s["show"], old["show"]), ({"gif": {"ram": True, "date": False}, "mine": {}}, {}))
+        s = app.clean({"show": {"gif": {"date": True}, "stats": {"cores": False}}}, s)
+        self.assertEqual(s["show"], {"gif": {"ram": True, "date": True}, "mine": {}, "stats": {"cores": False}})
+        self.assertNotIn("cores", themes.shown("stats", app.THEMES["stats"], s))
+        self.assertIn("cpu", themes.shown("tubes", app.THEMES["tubes"], s))
+
+    def test_the_one_switch_of_older_versions(self):
+        self.assertEqual(app.clean({"gif_stats": True}, app.DEFAULTS), app.DEFAULTS)
+        self.assertEqual(themes.shown("gif", app.THEMES["gif"], app.clean({"gif_stats": False}, app.DEFAULTS)), frozenset())
+
+    def test_a_switch_starts_the_theme_again(self):
+        off = app.clean({"show": {"tubes": {"ram": False}}}, app.DEFAULTS)
+        self.assertNotEqual(app.look("tubes", app.DEFAULTS), app.look("tubes", off))
+        self.assertEqual(app.look("flip", app.DEFAULTS), app.look("flip", off))
+        self.assertEqual(len({app.look("tubes", app.DEFAULTS), app.look("tubes", off)}), 2)  # also used as the name of a small picture
 
 
 class Readings(unittest.TestCase):

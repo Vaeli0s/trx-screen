@@ -7,6 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from .places import ROOT
+from .scene import is_wide, wants
 
 W, H = 320, 480
 _USER = os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts")
@@ -64,6 +65,42 @@ def round_mask(w, h, r):
     big = Image.new("L", (w * s, h * s), 0)
     ImageDraw.Draw(big).rounded_rectangle((0, 0, w * s - 1, h * s - 1), r * s, fill=255)
     return big.resize((w, h), Image.LANCZOS)
+
+
+def spread(heights, start, end, most=36):
+    """Where each block begins, so that blocks of these heights sit evenly between start and end."""
+    if not heights:
+        return []
+    free = end - start - sum(heights)
+    gap = min(most, free / (len(heights) + 1))
+    y, out = start + (free - gap * (len(heights) - 1)) / 2, []
+    for h in heights:
+        out.append(round(y))
+        y += h + gap
+    return out
+
+
+def clock_page(im, d, scene, box, ink, soft):
+    """The time, date and weather in the middle, for a page where everything else is switched off."""
+    x0, y0, x1, y1 = box
+    weather, middle, blocks = scene.weather if scene.shows("weather") else None, (x0 + x1) // 2, []
+    others = [18] * scene.shows("date") + [40] * bool(weather)
+    size = min(150, int((x1 - x0) * 100 / width("00:00", "bold", 100)), round((y1 - y0 - sum(others) - 44 * len(others)) / .72))
+    if scene.shows("time"):
+        blocks.append((round(size * .72), lambda y, h: text(d, (middle, y + h), scene.clock(), "bold", size, ink, "ms")))
+    if scene.shows("date"):
+        blocks.append((18, lambda y, h: text(d, (middle, y + h), date_text(scene.now), "medium", 25, soft, "ms")))
+    if weather:
+        def draw_weather(y, h):
+            line = scene.degrees(weather["temp"]) + "°"
+            left = round(middle - (width(line, "bold", 42) + 62) / 2)
+            icon = weather_icon(weather["icon"], 52, mix(soft, (176, 188, 203), .6))
+            im.paste(icon, (left, y - 6), icon)
+            text(d, (left + 62, y + h - 4), line, "bold", 42, ink)
+        blocks.append((40, draw_weather))
+    for (h, draw_block), y in zip(blocks, spread([h for h, _ in blocks], y0, y1)):
+        draw_block(y, h)
+    return bool(blocks)
 
 
 def number(v):
@@ -175,29 +212,44 @@ def pixel_text(grid, x, y, s, colour, table=SMALL, scale=1, align="left"):
         x += (len(rows[0]) + 1) * scale
 
 
+def pixel_room(settings):
+    """How many rows pixel_stats needs with what people want to see: 0 when that is nothing."""
+    pairs = [(wants(settings, p + "_use"), wants(settings, p)) for p in ("cpu", "gpu")]
+    if not wants(settings, "ram") and not any(map(any, pairs)):
+        return 0
+    small = any(map(all, pairs)) or not any(map(any, pairs))
+    return (11 if small else 7) if is_wide(settings) else 20 if small else 13
+
+
 def pixel_stats(grid, y, scene, label, colours):
-    """Processor, graphics and memory next to each other, from row y: 20 rows, or 11 when the page is wide."""
-    for i, (name, part) in enumerate((("CPU", "cpu"), ("GPU", "gpu"), ("RAM", None))):
-        if part:
-            large, sign, small = scene.degrees(getattr(scene, part)), "°", scene.percent(getattr(scene, part + "_use"))
+    """Processor, graphics and memory next to each other, from row y. Only what people want to see."""
+    groups = []  # name, large number and its sign, the small number, heat
+    for part, use, heat in scene.groups():
+        busy = scene.percent(getattr(scene, part + "_use"))
+        if heat:
+            groups.append((part.upper(), scene.degrees(getattr(scene, part)), "°", busy if use else "", getattr(scene, part + "_zone")))
         else:
-            used = round(scene.ram_used)
-            large, sign, small = str(min(99, round(100 * scene.ram))), "%", "%dG" % used + "B" * (used < 100 or not scene.wide)
-        colour = colours[getattr(scene, part + "_zone") if part else 0]
+            groups.append((part.upper(), busy.rstrip("%"), "%", "", 0))
+    small = any(g[3] for g in groups) or not groups
+    if scene.shows("ram"):
+        used = round(scene.ram_used)
+        groups.append(("RAM", str(min(99, round(100 * scene.ram))), "%", "%dG" % used + "B" * (used < 100 or not scene.wide) if small else "", 0))
+    middles = {(3, False): (14, 40, 66), (2, False): (24, 56), (1, False): (40,), (3, True): (22, 62, 101), (2, True): (38, 82), (1, True): (60,)}
+    for (name, large, sign, line, zone), x in zip(groups, middles.get((len(groups), scene.wide), ())):
         digits = pixel_width(large, LARGE)
         if scene.wide:
-            x = (3, 43, 82)[i]
-            pixel_text(grid, x, y, name, label), pixel_text(grid, x, y + 6, small, colours[0])
-            x, y1 = x + 17 + (not part), y + 2
+            x -= 19
+            pixel_text(grid, x, y if line else y + small * 2 + 1, name, label), pixel_text(grid, x, y + 6, line, colours[0])
+            x, y1 = x + (17 if line or not small else 15) + (sign == "%" and name == "RAM"), y + 2 * small
         else:
-            x, y1 = 14 + 26 * i, y + 6
-            pixel_text(grid, x, y, name, label, align="centre"), pixel_text(grid, x, y + 15, small, colours[0], align="centre")
-            x -= digits // 2 if part else (digits + 4) // 2  # the ° hangs outside, the % does not
-        pixel_text(grid, x, y1, large, colour, LARGE)
-        if part:
-            pixel_text(grid, x + digits + 1, y1, sign, colour, LARGE)
+            y1 = y + 6
+            pixel_text(grid, x, y, name, label, align="centre"), pixel_text(grid, x, y + 15, line, colours[0], align="centre")
+            x -= digits // 2 if sign == "°" else (digits + 4) // 2  # the ° hangs outside, the % does not
+        pixel_text(grid, x, y1, large, colours[zone], LARGE)
+        if sign == "°":
+            pixel_text(grid, x + digits + 1, y1, sign, colours[zone], LARGE)
         else:
-            pixel_text(grid, x + digits + 1, y1 + 2, sign, colour)
+            pixel_text(grid, x + digits + 1, y1 + 2, sign, colours[zone])
 
 
 def sprite(rows, colours):

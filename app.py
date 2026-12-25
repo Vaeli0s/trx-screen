@@ -30,7 +30,7 @@ import themes
 from trx import VERSION, gifs, lcd, pages, screens, weather
 from trx.draw import H, W, text
 from trx.places import DATA, GIFS, ROOT, prepare
-from trx.scene import Scene, heat_zone, is_wide
+from trx.scene import PARTS, Scene, heat_zone, is_wide
 from trx.sensors import Sensors
 from trx.tray import Tray
 
@@ -38,7 +38,7 @@ PORT = int(os.environ.get("TRX_PORT") or 47635)
 URL = "http://127.0.0.1:%d/" % PORT
 SETTINGS_FILE = os.path.join(DATA, "settings.json")
 DEFAULTS = {"theme": "tubes", "animations": True, "brightness": 80, "hot_at": 85, "turn": 0,
-            "unit": "c", "clock": "24", "colours": {}, "gif": "planet.gif", "gif_size": "balanced", "gif_stats": True,
+            "unit": "c", "clock": "24", "colours": {}, "gif": "planet.gif", "gif_size": "balanced", "show": {},
             "night": False, "night_from": 22, "night_to": 7, "night_brightness": 20, "screen": "auto",
             "city": "", "lat": None, "lon": None, "pages": pages.start()}
 CHOICES = {"unit": ("c", "f"), "clock": ("24", "12"), "gif_size": ("smooth", "balanced", "large"), "screen": ("auto", *screens.MODELS)}
@@ -65,11 +65,19 @@ def clean(new, old):
         out["turn"] = int(new["turn"])
     elif new.get("upside_down") is True:  # settings saved by the first version
         out["turn"] = 180
-    for key in ("animations", "gif_stats", "night"):
+    for key in ("animations", "night"):
         if isinstance(new.get(key), bool):
             out[key] = new[key]
     wanted = new["colours"] if isinstance(new.get("colours"), dict) else {"tubes": new.get("cool_colour")}  # the first versions had one
     out["colours"] = {**old["colours"], **{k: v for k, v in wanted.items() if k in THEMES and isinstance(v, str) and v in getattr(THEMES[k], "colours", {})}}
+    show = new["show"] if isinstance(new.get("show"), dict) else {}
+    if new.get("gif_stats") is False and "show" not in new:  # one switch for everything under a GIF, until version 1.3
+        show = {"gif": dict.fromkeys(THEMES["gif"].parts, False)}
+    out["show"] = dict(old["show"])
+    for name, parts in show.items():
+        if name in THEMES and isinstance(parts, dict):
+            known = getattr(THEMES[name], "parts", ())
+            out["show"][name] = {**old["show"].get(name, {}), **{p: v for p, v in parts.items() if p in known and isinstance(v, bool)}}
     if "pages" in new:
         out["pages"] = pages.clean(new["pages"], old["pages"], pages.listing())
     if isinstance(new.get("gif"), str) and new["gif"] in gifs.listing(GIFS):
@@ -82,8 +90,8 @@ def clean(new, old):
 
 def look(name, s):
     """Everything a theme is started with. When this changes, the theme starts again."""
-    gif = (s["gif"], s["gif_size"], s["gif_stats"]) if name == "gif" else ()
-    return name, themes.colour_of(name, THEMES[name], s), s["hot_at"], s["unit"], s["clock"], s["turn"], *gif
+    gif = (s["gif"], s["gif_size"]) if name == "gif" else ()
+    return name, themes.colour_of(name, THEMES[name], s), s["hot_at"], s["unit"], s["clock"], s["turn"], tuple(sorted(themes.shown(name, THEMES[name], s) or ())), *gif
 
 
 def brightness_now(s, hour):
@@ -190,7 +198,7 @@ class App:
             return themes.picture(self.theme, scene), fresh
         except Exception:
             logging.exception("theme %s stopped working", s["theme"])
-            self.broken, self.theme = s["theme"], THEMES["tubes"](s)
+            self.broken, self.theme = s["theme"], themes.make("tubes", THEMES["tubes"], s)
             return themes.picture(self.theme, scene), True
 
     def screen_loop(self):
@@ -346,7 +354,8 @@ class App:
 def make_handler(app, close, token):
     hosts = {"127.0.0.1:%d" % PORT, "localhost:%d" % PORT}
     about = json.dumps({
-        "themes": [{"id": k, "name": t.name, "options": getattr(t, "options", ()), "colours": [(c, *v) for c, v in getattr(t, "colours", {}).items()]} for k, t in THEMES.items()],
+        "themes": [{"id": k, "name": t.name, "options": getattr(t, "options", ()), "colours": [(c, *v) for c, v in getattr(t, "colours", {}).items()],
+                    "parts": [(p, PARTS[p], p not in getattr(t, "extra", ())) for p in getattr(t, "parts", ()) if p in PARTS]} for k, t in THEMES.items()],
         "screens": [(k, m.name) for k, m in screens.MODELS.items()],
         "version": VERSION, "kinds": pages.KINDS, "readings": pages.READINGS, "looks": pages.LOOKS, "most": pages.MOST, "start": pages.START,
     }).replace("<", "\\u003c")
