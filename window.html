@@ -16,7 +16,10 @@
 body{margin:0;min-height:100vh;display:grid;grid-template-columns:392px minmax(340px,1fr)}
 aside{background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;position:sticky;top:0;height:100vh}
 .device{padding:12px;border-radius:18px;background:var(--ink);line-height:0;box-shadow:0 14px 34px -18px oklch(24% .02 262/.55)}
-.device img{width:320px;height:480px;border-radius:7px;background:var(--paper)}
+.stage{height:504px;display:grid;place-items:center} /* same height both ways, so the button never moves under the mouse */
+.device img{width:320px;height:auto;border-radius:7px;background:var(--paper)} .device.wide img{width:336px}
+.turn{display:flex;align-items:center;gap:12px;color:var(--soft)}
+#rotate{display:flex;align-items:center;gap:8px;background:var(--paper)} #rotate:hover{background:var(--track)} #rotate svg{width:17px;height:17px;transition:transform .3s cubic-bezier(.16,1,.3,1)}
 #again{margin:-8px 0 0;font-size:13.5px;color:var(--soft)} #again button{padding:2px 4px;border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;border-radius:5px} #again button:hover{text-decoration-thickness:2px} #again button:disabled{color:var(--soft);text-decoration:none}
 #status{display:flex;align-items:baseline;gap:9px;margin:0;max-width:320px;font-weight:600}
 #status::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--soft)}
@@ -36,6 +39,7 @@ input[type=range]:hover::-webkit-slider-thumb{background:var(--panel)}
 input[type=range]:active::-webkit-slider-thumb{background:var(--track)}
 .themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 12px;margin-top:10px}
 .themes label{display:block;cursor:pointer;font-weight:500;font-size:14px;text-align:center}
+.themes.wide{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))} .themes.wide img{aspect-ratio:3/2}
 .themes img{display:block;width:100%;height:auto;aspect-ratio:2/3;border-radius:8px;margin-bottom:6px;background:var(--track);outline:1px solid var(--line);transition:outline-color .16s}
 .themes label:hover img{outline-color:var(--soft)}
 .themes label:has(:checked) img{outline:3px solid var(--ink);outline-offset:2px} .themes label:has(:checked){font-weight:650}
@@ -78,7 +82,8 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
 </head>
 <body>
 <aside>
-  <div class="device"><img id="live" src="/frame.png" width="320" height="480" alt="Live picture of the page on the screen"></div>
+  <div class="stage"><div class="device"><img id="live" src="/frame.png" alt="Live picture of the page on the screen"></div></div>
+  <div class="turn"><button id="rotate" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/></svg>Rotate</button><span id="way" role="status"></span></div>
   <p id="status" role="status">Connecting to the screen</p>
   <p id="again">Looks wrong? <button id="restart" type="button">Restart the screen</button></p>
 </aside>
@@ -96,7 +101,7 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
         <div class="three"><label><input type="radio" name="gifsize" value="smooth">Smoother</label><label><input type="radio" name="gifsize" value="balanced">In between</label><label><input type="radio" name="gifsize" value="large">Larger</label></div>
         <p class="hint">This screen is slow, so a larger picture moves less smoothly.</p>
       </fieldset>
-      <div class="row"><label class="switch" for="stats"><span>Show time and temperatures under it</span><input type="checkbox" role="switch" id="stats"></label></div>
+      <div class="row"><label class="switch" for="stats"><span>Show time and temperatures with it</span><input type="checkbox" role="switch" id="stats"></label></div>
     </div>
     <div class="row">
       <div class="top"><label for="brightness">Brightness</label><output id="brightness-out"></output></div>
@@ -123,28 +128,29 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
       <p class="hint" id="city-hint" role="status" hidden></p>
     </div>
     <div class="row"><label class="switch" for="moving"><span>Animations</span><input type="checkbox" role="switch" id="moving"></label></div>
-    <div class="row"><label class="switch" for="flip"><span>Turn the page upside down</span><input type="checkbox" role="switch" id="flip"></label></div>
   </form>
   <footer><button id="quit" type="button">Close TRX Screen</button><p id="made">Made by <a href="https://spectraprod.com" target="_blank" rel="noopener noreferrer">Spectra</a></p></footer>
 </main>
 <div id="gone"><h1 id="gone-title"></h1><p id="gone-text"></p></div>
 <script>
 const $=id=>document.getElementById(id), token="__TOKEN__", about=__ABOUT__; let closed=false, timer, typing=false, waiting={}, seen="";
-for(const t of about.themes){const l=document.createElement("label"),i=document.createElement("input"),p=document.createElement("img");i.type="radio";i.name="theme";i.value=t.id;p.alt="";p.onerror=()=>{if((p.tries=(p.tries||0)+1)<5)setTimeout(()=>p.src=p.src,700*p.tries)};p.dataset.theme=t.id;p.width=240;p.height=360;l.append(i,p,t.name);$("themes").append(l);i.onchange=()=>{options(t.id);save(()=>({theme:t.id}))}}
+for(const t of about.themes){const l=document.createElement("label"),i=document.createElement("input"),p=document.createElement("img");i.type="radio";i.name="theme";i.value=t.id;p.alt="";p.onerror=()=>{if((p.tries=(p.tries||0)+1)<5)setTimeout(()=>p.src=p.src,700*p.tries)};p.dataset.theme=t.id;l.append(i,p,t.name);$("themes").append(l);i.onchange=()=>{options(t.id);save(()=>({theme:t.id}))}}
 const options=id=>{const has=(about.themes.find(t=>t.id===id)||{options:[]}).options;document.querySelectorAll("[data-for]").forEach(e=>e.hidden=!has.includes(e.dataset.for))};
-function pictures(s){const key=JSON.stringify([s.cool_colour,s.hot_at,s.gif,s.gif_size,s.gif_stats]);if(key===seen)return;const old=seen&&JSON.parse(seen);seen=key;document.querySelectorAll("[data-theme]").forEach(p=>{const t=about.themes.find(t=>t.id===p.dataset.theme);if(!old||old[1]!==s.hot_at||t.options.length)p.src=`/theme/${encodeURIComponent(t.id)}.png?${encodeURIComponent(key)}`})}
+function pictures(s){const wide=s.turn%180===90,key=JSON.stringify([s.cool_colour,s.hot_at,s.gif,s.gif_size,s.gif_stats,wide]);$("themes").classList.toggle("wide",wide);if(key===seen)return;const old=seen&&JSON.parse(seen);seen=key;document.querySelectorAll("[data-theme]").forEach(p=>{const t=about.themes.find(t=>t.id===p.dataset.theme);if(!old||old[1]!==s.hot_at||old[5]!==wide||t.options.length)p.src=`/theme/${encodeURIComponent(t.id)}.png?${encodeURIComponent(key)}`})}
 const api=async(path,body)=>{const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Token":token,"Content-Type":"application/json"},body:body&&JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r.json()};
 const paint=el=>el.style.setProperty("--at",(el.value-el.min)/(el.max-el.min)*100+"%");
 function labels(){$("brightness-out").textContent=$("brightness").value+"%";$("hot-out").textContent=$("hot").value+"°C";$("hot-hint").textContent=`Orange starts at ${$("hot").value-5}°C.`;paint($("brightness"));paint($("hot"))}
-function fill(s){$("brightness").value=s.brightness;$("hot").value=s.hot_at;$("flip").checked=s.upside_down;$("moving").checked=s.animations;$("stats").checked=s.gif_stats;for(const [n,v] of [["cool",s.cool_colour],["gifsize",s.gif_size],["theme",s.theme]]){const e=document.querySelector(`[name=${n}][value="${CSS.escape(v)}"]`);if(e)e.checked=true}options(s.theme);pictures(s);if(!typing)$("city").value=s.city;labels()}
+function fill(s){$("brightness").value=s.brightness;$("hot").value=s.hot_at;$("moving").checked=s.animations;$("stats").checked=s.gif_stats;for(const [n,v] of [["cool",s.cool_colour],["gifsize",s.gif_size],["theme",s.theme]]){const e=document.querySelector(`[name=${n}][value="${CSS.escape(v)}"]`);if(e)e.checked=true}options(s.theme);pictures(s);if(!typing)$("city").value=s.city;labels()}
 const words={on:["on","Showing on your screen"],busy:["problem","Another app is using the screen. Close it to show this page."],missing:["problem","Screen not found. Check its USB cable."],frozen:["problem","The screen stopped answering. Unplug its USB cable, wait 5 seconds, then plug it back in."],starting:["","Connecting to the screen"]};
 function list(st){const want=st.gifs.join("\n");if($("gif").dataset.list!==want){$("gif").dataset.list=want;$("gif").replaceChildren(...st.gifs.map(g=>new Option(g.replace(/\.[^.]+$/,""),g)))}$("gif").disabled=!st.gifs.length;if(document.activeElement!==$("gif"))$("gif").value=st.settings.gif;if(!busy&&st.note&&$("gif-hint").textContent!==st.note)$("gif-hint").textContent=st.note}
-let busy=false,saved=0;
+let busy=false,saved=0,turn=0,spins=0;
+function face(t){turn=t;$("way").textContent={0:"Upright",90:"On its side",180:"Upside down",270:"On its other side"}[t]}
 function show(st){const now=document.querySelector(`[name=theme][value="${CSS.escape(st.settings.theme)}"]`);if(now&&!now.checked&&Date.now()-saved>2500){now.checked=true;options(st.settings.theme)} // changed from the tray icon
+  if(Date.now()-saved>2500||!$("way").textContent)face(st.settings.turn);
   list(st);pictures(st.settings);$("restart").disabled=st.status==="starting";let [c,t]=words[st.status];if(st.dropping&&st.status!=="on"){c="problem";t="The screen keeps disconnecting. Try another USB port or cable, then click Restart the screen."}else if(st.calm&&st.status==="on"){c="problem";t="Animations are paused because the screen kept disconnecting. Turn them off and on to try again."}else if(st.broken){c="problem";t="The theme "+st.broken+" has a mistake in it. Look in log.txt."}else if(st.status==="on"&&!st.afterburner){c="problem";t="Open MSI Afterburner to see the processor temperature."}else if(st.status==="on"&&st.weather_error&&!st.weather&&st.settings.city){c="problem";t="No weather yet. Check the internet connection."}$("status").className=c;if($("status").textContent!==t)$("status").textContent=t}
 function gone(title,text){closed=true;document.body.classList.add("closed");$("gone-title").textContent=title;$("gone-text").textContent=text;setTimeout(()=>setInterval(()=>fetch("/hello").then(r=>r.ok&&location.reload()).catch(()=>{}),2000),6000)}
 async function tick(){if(closed)return;if(!document.hidden){try{show(await api("/state"));}catch{if(!closed)gone("TRX Screen is not running","Start it again with its shortcut, then close this window.")}}setTimeout(tick,1000)}
-function film(){if(closed)return;const p=new Image(),next=()=>setTimeout(film,document.hidden?1000:120);p.onload=()=>{$("live").src=p.src;next()};p.onerror=()=>setTimeout(film,1000);p.src="/frame.png?"+Date.now()}
+function film(){if(closed)return;const p=new Image(),next=()=>setTimeout(film,document.hidden?1000:120);p.onload=()=>{$("live").src=p.src;document.querySelector(".device").classList.toggle("wide",p.naturalWidth>p.naturalHeight);next()};p.onerror=()=>setTimeout(film,1000);p.src="/frame.png?"+Date.now()}
 const save=body=>{saved=Date.now();Object.assign(waiting,body());clearTimeout(timer);timer=setTimeout(()=>{const b=waiting;waiting={};api("/settings",b).then(show).catch(()=>{})},90)};
 async function add(file){if(!file||busy)return;if(file.size>40*1024*1024){$("gif-hint").textContent="This file is too large. The limit is 40 MB.";return}
   busy=true;$("add").disabled=true;$("gif-hint").textContent="Adding "+file.name;
@@ -161,7 +167,7 @@ let over=0;addEventListener("dragover",e=>{e.preventDefault();document.body.clas
 addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dropping");add(e.dataTransfer.files[0])});
 $("brightness").oninput=()=>{labels();save(()=>({brightness:+$("brightness").value}))};
 $("hot").oninput=()=>{labels();save(()=>({hot_at:+$("hot").value}))};
-$("flip").onchange=()=>save(()=>({upside_down:$("flip").checked}));
+$("rotate").onclick=()=>{face((turn+90)%360);$("rotate").firstElementChild.style.transform=`rotate(${++spins*360}deg)`;save(()=>({turn}))};
 document.querySelectorAll("[name=cool]").forEach(r=>r.onchange=()=>save(()=>({cool_colour:r.value})));
 const hint=t=>{$("city-hint").textContent=t;$("city-hint").hidden=!t};
 $("city").oninput=()=>{typing=true;hint("")};

@@ -6,10 +6,13 @@ Animated themes, live temperatures and your own GIFs on the small 3.5" USB scree
 
 - **Six animated themes.** The campfire grows as your processor heats up, and it rains there when it rains outside. The fish swim faster when your PC works harder. The flip clock really flips.
 - **Your own GIF.** Drop it on the window. GIF, moving WebP and moving PNG files work.
-- **A tray icon.** Right-click it to switch themes. Click it for the control window.
+- **Upright or on its side.** Click *Rotate* until it is right for your desk. Every theme has its own wide layout.
+- **A tray icon.** Right-click it to switch themes or rotate. Click it for the control window.
 - **A simple control window.** Pick a theme, brightness, the temperature that turns numbers red, and your city for the weather.
 - **Light.** It uses under 1% of the processor and about 75 MB of memory on the PC it was made on.
 - **Themes are small Python files.** [Make your own](#make-your-own-theme).
+
+![The same six themes on a screen that lies on its side](docs/themes-wide.gif)
 
 ## Does it work with my screen?
 
@@ -75,6 +78,7 @@ class Theme:
         return im
 ```
 
+- For a screen on its side, add `draw_wide(self, scene)` that returns a 480 × 320 picture. Without it, your upright page is shown smaller in the middle.
 - [`trx/scene.py`](trx/scene.py) lists everything a theme can show.
 - `python tools/pictures.py hello` draws it to `hello.png`, no screen needed. The window also shows it live without a screen.
 - Keep moving things small. A 100 × 100 area can change about 6 times a second.

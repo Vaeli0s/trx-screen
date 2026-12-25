@@ -1,13 +1,18 @@
 """A fish tank. Fish swim faster when the processor works, bubbles rise from the sunken chip, and memory is the water level."""
 import numpy as np
 
-from trx.draw import LARGE, enlarge, number, pixel_text, sprite, stamp
+from trx.draw import LARGE, enlarge, number, pixel_stats, pixel_text, sprite, stamp
+from trx.scene import is_wide
 
 WALL, WALL_LINE, INK = (255, 236, 214), (246, 214, 184), (72, 52, 68)
 WATER = [(92, 208, 212), (70, 190, 204), (52, 168, 194), (40, 144, 180), (32, 120, 162)]
 SURFACE, SAND, SAND_DARK, SAND_LIGHT = (206, 246, 240), (244, 212, 150), (222, 182, 118), (252, 230, 180)
 WARM, HOT = (206, 104, 12), (208, 40, 44)
-SAND_Y = 98
+PALE_INK, SAND_INK = (150, 112, 112), (150, 104, 60)
+# where everything goes: grid size, first row of the sand, water level when all memory is free and how far it can drop,
+# weeds (left, height, phase), rock, chip, and where the bubbles start
+UPRIGHT = dict(w=80, h=120, sand=98, full=31, drop=22, weeds=((5, 19, 0), (10, 12, 2), (73, 22, 1), (68, 11, 3)), rock=54, chip=23)
+WIDE = dict(w=120, h=80, sand=65, full=22, drop=13, weeds=((5, 19, 0), (10, 12, 2), (112, 23, 1), (107, 11, 3), (70, 9, 4)), rock=88, chip=36)
 
 
 def fish(body, belly, fin, eye=(34, 30, 48)):
@@ -50,25 +55,35 @@ class Theme:
 
     def __init__(self, settings):
         self.r = np.random.default_rng(3)
-        self.fish = [[float(self.r.random() * 70), k, 1 if i % 2 else -1, float(self.r.random() * 6), .7 + .5 * float(self.r.random())] for i, k in enumerate((0, 1, 2, 3, 4))]
+        self.at = WIDE if is_wide(settings) else UPRIGHT
+        self.w, self.sand = self.at["w"], self.at["sand"]
+        self.fish = [[float(self.r.random() * (self.w - 10)), k, 1 if i % 2 else -1, float(self.r.random() * 6), .7 + .5 * float(self.r.random())] for i, k in enumerate((0, 1, 2, 3, 4))]
         self.bubbles = []
 
     def fps(self, scene):
         return 9
 
     def draw(self, scene):
-        g = np.empty((120, 80, 3), np.uint8)
+        at, SAND_Y = self.at, self.sand
+        g = np.empty((at["h"], self.w, 3), np.uint8)
         g[:] = WALL
         g[:, ::8] = WALL_LINE
         now, w, t = scene.now, scene.weather, scene.t
-        pixel_text(g, 40, 5, now.strftime("%H:%M"), INK, LARGE, 2, "centre")
-        if w:
-            pixel_text(g, 15, 22, now.strftime("%a ").upper() + str(now.day), (150, 112, 112))
-            pixel_text(g, 65, 22, "%d°" % round(w["temp"]), (150, 112, 112), align="right")
+        date, month = now.strftime("%a ").upper() + str(now.day), now.strftime(" %b").upper()
+        if scene.wide:
+            pixel_text(g, 6, 4, now.strftime("%H:%M"), INK, LARGE, 2)
+            pixel_text(g, 114, 5, date + month, PALE_INK, align="right")
+            if w:
+                pixel_text(g, 114, 13, "%d°" % round(w["temp"]), PALE_INK, align="right")
         else:
-            pixel_text(g, 40, 22, now.strftime("%a ").upper() + str(now.day) + now.strftime(" %b").upper(), (150, 112, 112), align="centre")
+            pixel_text(g, 40, 5, now.strftime("%H:%M"), INK, LARGE, 2, "centre")
+            if w:
+                pixel_text(g, 15, 22, date, PALE_INK)
+                pixel_text(g, 65, 22, "%d°" % round(w["temp"]), PALE_INK, align="right")
+            else:
+                pixel_text(g, 40, 22, date + month, PALE_INK, align="centre")
         # more free memory means more water: the level is what is left
-        top = int(round(31 + 22 * scene.soft("ram")))
+        top = int(round(at["full"] + at["drop"] * scene.soft("ram")))
         depth = SAND_Y - top
         for y in range(top, SAND_Y):
             k = (y - top) / depth * (len(WATER) - 1)
@@ -76,42 +91,47 @@ class Theme:
             g[y] = WATER[low]
             if part > .75:
                 g[y, (y % 2)::2] = WATER[min(low + 1, len(WATER) - 1)]
-        x = np.arange(80)
+        x = np.arange(self.w)
         crest = np.sin(x / 5 + t * 1.6) > .25
         g[top - 1, crest] = SURFACE
         g[top] = SURFACE
-        self.weed(g, 5, 19, t, 0), self.weed(g, 10, 12, t, 2), self.weed(g, 73, 22, t, 1), self.weed(g, 68, 11, t, 3)
+        for left, tall, phase in at["weeds"]:
+            self.weed(g, left, tall, t, phase)
         g[SAND_Y:] = SAND
         g[SAND_Y, ::3] = SAND_LIGHT
         for i in range(26):
-            g[SAND_Y + 1 + (i * 7) % 21, (i * 29) % 80] = SAND_DARK if i % 2 else SAND_LIGHT
-        stamp(g, ROCK, 54, SAND_Y - 4), stamp(g, CHIP, 23, SAND_Y - 9)
+            g[SAND_Y + 1 + (i * (5 if scene.wide else 7)) % (at["h"] - SAND_Y - 1), (i * 29) % self.w] = SAND_DARK if i % 2 else SAND_LIGHT
+        stamp(g, ROCK, at["rock"], SAND_Y - 4), stamp(g, CHIP, at["chip"], SAND_Y - 9)
         self.rise(g, scene, top)
         self.swim(g, scene, top)
+        if scene.wide:
+            pixel_stats(g, 69, scene, SAND_INK, (INK, WARM, HOT))
+            return enlarge(g)
         for cx, name, part in ((14, "CPU", "cpu"), (40, "GPU", "gpu")):
             v = getattr(scene, part)
-            pixel_text(g, cx, 103, name, (150, 104, 60), align="centre")
+            pixel_text(g, cx, 103, name, SAND_INK, align="centre")
             pixel_text(g, cx + 1, 110, number(v) + "°", (INK, WARM, HOT)[getattr(scene, part + "_zone")], LARGE, align="centre")
-        pixel_text(g, 66, 103, "RAM", (150, 104, 60), align="centre")
+        pixel_text(g, 66, 103, "RAM", SAND_INK, align="centre")
         pixel_text(g, 64, 110, str(round(100 * scene.ram)), INK, LARGE, align="centre")
         pixel_text(g, 71, 112, "%", INK)
         return enlarge(g)
 
-    @staticmethod
-    def weed(g, x, tall, t, phase):
+    draw_wide = draw
+
+    def weed(self, g, x, tall, t, phase):
         for i in range(tall):
             sway = int(round(1.6 * np.sin(t * .9 + phase + i / 4) * i / tall))
-            y = SAND_Y - 1 - i
+            y = self.sand - 1 - i
             for k, c in ((0, (30, 132, 98)), (1, (60, 172, 112))):
-                if 0 <= x + sway + k < 80:
+                if 0 <= x + sway + k < self.w:
                     g[y, x + sway + k] = c
-            if i % 4 == 2 and 0 <= x + sway - 1 and x + sway + 2 < 80:
+            if i % 4 == 2 and 0 <= x + sway - 1 and x + sway + 2 < self.w:
                 g[y, x + sway + (2 if i % 8 == 2 else -1)] = (60, 172, 112)
 
     def rise(self, g, scene, top):
         busy = scene.soft("cpu_use") / 100
         if scene.dt and self.r.random() < scene.dt * (.6 + 6 * busy) and len(self.bubbles) < 12:
-            self.bubbles.append([26 + self.r.random() * 9, SAND_Y - 11, self.r.random() * 6, 1 + (self.r.random() < .35)])
+            self.bubbles.append([self.at["chip"] + 3 + self.r.random() * 9, self.sand - 11, self.r.random() * 6, 1 + (self.r.random() < .35)])
         for b in self.bubbles:
             b[1] -= scene.dt * 15
             x, y, n = int(b[0] + 1.4 * np.sin(b[1] / 4 + b[2])), int(b[1]), int(b[3])
@@ -121,13 +141,13 @@ class Theme:
 
     def swim(self, g, scene, top):
         speed = 3.5 + 17 * scene.soft("cpu_use") / 100
-        lanes = np.linspace(top + 5, SAND_Y - 19, len(self.fish))
+        lanes = np.linspace(top + 5, self.sand - 19, len(self.fish))
         for f, lane in zip(self.fish, lanes):
             x, kind, way, phase, own = f
             frames = KINDS[kind]
             f[0] = x = x + way * speed * own * scene.dt
             wide = frames[0][0][1].shape[1]
-            if (way > 0 and x > 82) or (way < 0 and x < -wide - 2):
+            if (way > 0 and x > self.w + 2) or (way < 0 and x < -wide - 2):
                 f[2] = -way
             step = int(scene.t * (2 + speed / 4) + phase) % 2
             stamp(g, frames[step][0 if way > 0 else 1], int(round(x)), int(round(lane + 1.5 * np.sin(scene.t * .7 + phase))))

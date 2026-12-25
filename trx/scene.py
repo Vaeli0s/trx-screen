@@ -15,6 +15,11 @@ def heat_zone(temp, hot_at, before=COOL):
     return zone
 
 
+def is_wide(settings):
+    """True when the screen lies on its side: pages are then 480 x 320 instead of 320 x 480."""
+    return settings.get("turn", 0) in (90, 270)
+
+
 class Scene:
     """
     now      the date and time
@@ -25,6 +30,7 @@ class Scene:
     ram_used, ram_total in GB
     weather  {"temp": 5.1, "icon": "rain"} or None; the icon names are in draw.weather_icon
     soft     the same readings, but gliding from one value to the next: scene.soft("cpu")
+    wide     True when the screen lies on its side
     """
 
     def __init__(self, settings):
@@ -40,6 +46,10 @@ class Scene:
     @property
     def ram(self):
         return max(0.0, min(1.0, self.ram_used / self.ram_total)) if self.ram_total else 0.0
+
+    @property
+    def wide(self):
+        return is_wide(self.settings)
 
     def step(self, now, dt, animate):
         self.now, self.animate = now, animate

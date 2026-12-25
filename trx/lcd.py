@@ -124,7 +124,7 @@ class Screen:
         self.shown, self.opened_at = None, time.monotonic()
         self.recent.clear()
         self._command(CMD_SCREEN_ON)
-        # upright, 320 wide, 480 high; turning upside down is done in the picture itself
+        # always upright, 320 wide, 480 high; show() turns the picture itself
         self.port.write(self._pack(0, 0, 0, 0, CMD_ORIENTATION)
                         + bytes((100, W >> 8, W & 255, H >> 8, H & 255)) + bytes(5))
 
@@ -154,15 +154,15 @@ class Screen:
         # the screen counts backwards: 0 is brightest, 255 is darkest
         self._command(CMD_BRIGHTNESS, round(255 * (1 - max(0, min(100, percent)) / 100)))
 
-    def show(self, img, upside_down=False, reveal=False):
+    def show(self, img, turn=0, reveal=False):
         """Send what changed since the last picture. Returns the number of bytes sent.
+
+        turn is 0, 90, 180 or 270 degrees clockwise. A page for 90 or 270 is 480 wide and 320 high.
 
         A whole new page takes almost 2 seconds. With reveal, it opens from the middle
         outwards instead of being painted from top to bottom, at no extra cost.
         """
-        new = to_rgb565(img)
-        if upside_down:
-            new = new[::-1, ::-1]
+        new = np.ascontiguousarray(np.rot90(to_rgb565(img), -(turn // 90)))
         if reveal or self.shown is None:
             boxes = [(x, y, x + 15, y + 15) for y in range(0, H, 16) for x in range(0, W, 16)]
             boxes.sort(key=lambda b: (b[0] + 8 - W / 2) ** 2 + (b[1] + 8 - H / 2) ** 2)

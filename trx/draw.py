@@ -127,7 +127,8 @@ def weather_icon(kind, size=38, cloud=(176, 188, 203), moon=(112, 122, 190)):
 
 
 # --- pixel art -----------------------------------------------------------------------
-# Pixel themes draw on an 80 x 120 grid; every cell becomes 4 x 4 real pixels.
+# Pixel themes draw on an 80 x 120 grid, or 120 x 80 when the screen lies on its side.
+# Every cell becomes 4 x 4 real pixels.
 
 SMALL = {c: rows.split() for c, rows in {
     "A": "010 101 111 101 101", "B": "110 101 110 101 110", "C": "011 100 100 100 011", "D": "110 101 101 101 110",
@@ -171,6 +172,17 @@ def pixel_text(grid, x, y, s, colour, table=SMALL, scale=1, align="left"):
                     if y0 >= 0 and x0 >= 0:
                         grid[y0:y0 + scale, x0:x0 + scale] = colour
         x += (len(rows[0]) + 1) * scale
+
+
+def pixel_stats(grid, y, scene, label, colours):
+    """Processor, graphics and memory next to each other on one line, for wide pages."""
+    for x, name, part in ((6, "CPU", "cpu"), (47, "GPU", "gpu"), (86, "RAM", None)):
+        value = number(getattr(scene, part)) if part else str(round(100 * scene.ram))
+        pixel_text(grid, x, y + 2, name, label)
+        x += 13
+        pixel_text(grid, x, y, value + ("°" if part else ""), colours[getattr(scene, part + "_zone") if part else 0], LARGE)
+        if not part:
+            pixel_text(grid, x + pixel_width(value, LARGE) + 1, y + 2, "%", colours[0])
 
 
 def sprite(rows, colours):

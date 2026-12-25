@@ -27,45 +27,55 @@ class Theme:
             self.clock = EVERY
             for part, line in self.history.items():
                 line.append(getattr(scene, part))
-        im = Image.new("RGB", (W, H), BLACK)
+        im = Image.new("RGB", (H, W) if scene.wide else (W, H), BLACK)
+        right = im.width - 16
         d = ImageDraw.Draw(im)
         now = scene.now
         text(d, (16, 38), now.strftime("%H:%M:%S"), "mono", 30, AMBER)
-        text(d, (304, 38), now.strftime("%d %b").lower(), "mono", 17, DIM, "rs")
-        self.block(d, 60, "cpu", "processor", scene)
-        self.block(d, 218, "gpu", "graphics", scene)
-        y = 398
+        text(d, (right, 38), now.strftime("%d %b").lower(), "mono", 17, DIM, "rs")
+        if scene.wide:
+            self.block(d, (16, 232), 56, 96, "cpu", "processor", scene)
+            self.block(d, (248, right), 56, 96, "gpu", "graphics", scene)
+        else:
+            self.block(d, (16, right), 60, 80, "cpu", "processor", scene)
+            self.block(d, (16, right), 218, 80, "gpu", "graphics", scene)
+        y = 248 if scene.wide else 398
         text(d, (16, y), "memory", "mono", 17, AMBER)
-        text(d, (304, y), "%.1f/%d GB" % (scene.ram_used, round(scene.ram_total)), "mono", 17, AMBER, "rs")
-        lit = round(36 * scene.ram)
-        for i in range(36):
+        text(d, (right, y), "%.1f/%d GB" % (scene.ram_used, round(scene.ram_total)), "mono", 17, AMBER, "rs")
+        cells = (right - 16) // 8
+        lit = round(cells * scene.ram)
+        for i in range(cells):
             d.rectangle((16 + i * 8, y + 10, 21 + i * 8, y + 22), fill=AMBER if i < lit else FAINT)
         line = "> "
         if scene.weather:
             sky = {"partly": "some cloud", "partly-night": "some cloud", "moon": "clear", "sun": "sunny"}
             line += "%s %d°, %s" % (shorten(scene.settings["city"].lower(), "mono", 17, 130), round(scene.weather["temp"]), sky.get(scene.weather["icon"], scene.weather["icon"]))
-        line = shorten(line, "mono", 17, 268)
-        text(d, (16, 456), line, "mono", 17, DIM)
+        line, y = shorten(line, "mono", 17, right - 36), im.height - (20 if scene.wide else 24)
+        text(d, (16, y), line, "mono", 17, DIM)
         if not scene.animate or scene.t % 1.1 < .6:
             x = 18 + width(line, "mono", 17)
-            d.rectangle((x, 442, x + 9, 459), fill=AMBER)
+            d.rectangle((x, y - 14, x + 9, y + 3), fill=AMBER)
         return im
 
-    def block(self, d, y, part, title, scene):
+    draw_wide = draw
+
+    def block(self, d, sides, y, tallest, part, title, scene):
+        left, right = sides
         temp, use, zone = getattr(scene, part), getattr(scene, part + "_use"), getattr(scene, part + "_zone")
         colour = HOT if zone == 2 else AMBER
-        text(d, (16, y + 20), title, "mono", 17, AMBER)
-        text(d, (16, y + 42), "no load" if use is None else "%d%% load" % round(use), "mono", 17, DIM)
-        text(d, (304, y + 42), number(temp) + "°", "mono", 48, colour, "rs")
-        top, bottom, x0 = y + 58, y + 138, 304 - COLUMNS * 5 - 8
-        d.line((x0, bottom + 2, 304, bottom + 2), fill=DIM)
+        text(d, (left, y + 20), title, "mono", 17, AMBER)
+        text(d, (left, y + 42), "no load" if use is None else "%d%% load" % round(use), "mono", 17, DIM)
+        text(d, (right, y + 42), number(temp) + "°", "mono", 48, colour, "rs")
+        top, bottom, columns = y + 58, y + 58 + tallest, min(COLUMNS, (right - left - 8) // 5)
+        x0 = right - columns * 5 - 8
+        d.line((x0, bottom + 2, right, bottom + 2), fill=DIM)
         limit = bottom - (self.hot - LOW) * (bottom - top) / (HIGH - LOW)
-        for x in range(x0, 304, 8):
+        for x in range(x0, right, 8):
             d.line((x, limit, x + 3, limit), fill=(120, 44, 24))
-        line = self.history[part]
+        line = list(self.history[part])[-columns:]
         for i, v in enumerate(line):
             if v is not None:
-                x = 304 - (len(line) - i) * 5
+                x = right - (len(line) - i) * 5
                 tall = max(1, min(1, (v - LOW) / (HIGH - LOW)) * (bottom - top))
                 c = HOT if v >= self.hot else AMBER if i >= len(line) - 1 else DIM
                 d.rectangle((x, bottom - tall, x + 3, bottom), fill=c)

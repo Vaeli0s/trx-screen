@@ -27,7 +27,7 @@ from PIL import Image, ImageDraw
 import themes
 from trx import gifs, lcd, weather
 from trx.draw import H, W, text
-from trx.scene import Scene, heat_zone
+from trx.scene import Scene, heat_zone, is_wide
 from trx.sensors import Sensors
 from trx.tray import Tray
 
@@ -36,11 +36,11 @@ GIFS = os.path.join(HERE, "gifs")
 PORT = 47635
 URL = "http://127.0.0.1:%d/" % PORT
 SETTINGS_FILE = os.path.join(HERE, "settings.json")
-DEFAULTS = {"theme": "tubes", "animations": True, "brightness": 80, "hot_at": 85, "upside_down": False,
+DEFAULTS = {"theme": "tubes", "animations": True, "brightness": 80, "hot_at": 85, "turn": 0,
             "cool_colour": "sky", "gif": "planet.gif", "gif_size": "balanced", "gif_stats": True,
             "city": "", "lat": None, "lon": None}
 CHOICES = {"cool_colour": ("sky", "mint", "lilac", "silver"), "gif_size": ("smooth", "balanced", "large")}
-LOOK = ("theme", "cool_colour", "hot_at", "gif", "gif_size", "gif_stats")  # a change here starts the theme again
+LOOK = ("theme", "cool_colour", "hot_at", "gif", "gif_size", "gif_stats", "turn")  # a change here starts the theme again
 MAX_GIF = 40 * 1024 * 1024
 EASY = 120 * 1024  # bytes a second; the screen can take about 155
 THEMES = themes.load_all()
@@ -61,7 +61,11 @@ def clean(new, old):
     for key, low, high in (("brightness", 10, 100), ("hot_at", 60, 95)):
         if is_number(new.get(key)):
             out[key] = int(max(low, min(high, new[key])))
-    for key in ("upside_down", "animations", "gif_stats"):
+    if is_number(new.get("turn")) and new["turn"] in (0, 90, 180, 270):
+        out["turn"] = int(new["turn"])
+    elif new.get("upside_down") is True:  # settings saved by the first version
+        out["turn"] = 180
+    for key in ("animations", "gif_stats"):
         if isinstance(new.get(key), bool):
             out[key] = new[key]
     if isinstance(new.get("gif"), str) and new["gif"] in gifs.listing(GIFS):
@@ -113,6 +117,9 @@ class App:
             self.weather_wake.set()
         self.wake.set()
 
+    def rotate(self):
+        self.change({"turn": (self.settings["turn"] + 90) % 360})
+
     def restart(self):
         self.status, self.lost = "starting", []
         self.restart_screen.set()
@@ -156,11 +163,11 @@ class App:
         try:
             if fresh:
                 self.theme = THEMES[s["theme"]](s)
-            return self.theme.draw(scene), fresh
+            return themes.picture(self.theme, scene), fresh
         except Exception:
             logging.exception("theme %s stopped working", s["theme"])
             self.broken, self.theme = s["theme"], THEMES["tubes"](s)
-            return self.theme.draw(scene), True
+            return themes.picture(self.theme, scene), True
 
     def screen_loop(self):
         sensors, screen, scene, calm = Sensors(), lcd.Screen(), Scene(self.settings), {}
@@ -200,7 +207,7 @@ class App:
                     if shown_brightness != s["brightness"]:
                         screen.brightness(s["brightness"])
                         shown_brightness = s["brightness"]
-                    sent = screen.show(self.frame, s["upside_down"], reveal=fresh and moving)
+                    sent = screen.show(self.frame, s["turn"], reveal=fresh and moving)
                     self.status = "on"
             except lcd.ScreenBusy:
                 self.status, retry_at = "busy", time.monotonic() + 4
@@ -230,23 +237,23 @@ class App:
                 self.wake.clear()
         if screen.is_open:  # do not leave an old time and temperature standing there
             try:
-                screen.show(self.goodbye(), self.settings["upside_down"], reveal=True)
+                screen.show(self.goodbye(), self.settings["turn"], reveal=True)
             except (serial.SerialException, OSError):
                 pass
             screen.close()
 
-    @staticmethod
-    def goodbye():
-        im = Image.new("RGB", (W, H), (252, 253, 254))
+    def goodbye(self):
+        w, h = (H, W) if is_wide(self.settings) else (W, H)
+        im = Image.new("RGB", (w, h), (252, 253, 254))
         d = ImageDraw.Draw(im)
-        text(d, (W // 2, 236), "TRX Screen", "bold", 28, (22, 27, 38), "ms")
-        text(d, (W // 2, 266), "is closed", "medium", 19, (92, 101, 117), "ms")
+        text(d, (w // 2, h // 2 - 4), "TRX Screen", "bold", 28, (22, 27, 38), "ms")
+        text(d, (w // 2, h // 2 + 26), "is closed", "medium", 19, (92, 101, 117), "ms")
         return im
 
     def preview(self, name):
         """A small example picture of a theme for the control window."""
         s = dict(self.settings, city=self.settings["city"] or "Paris")
-        key = (name, *(s[k] for k in LOOK[1:]))
+        key = (name, is_wide(s), *(s[k] for k in LOOK[1:-1]))
         with self.preview_lock:
             if key not in self.previews:
                 scene = Scene(s)
@@ -259,9 +266,9 @@ class App:
                 for i in range(70):  # some themes need a moment to fill, so big steps first
                     scene.cpu, scene.gpu = 62 + 9 * math.sin(i * .5) * math.sin(i * .13), 48 + 4 * math.sin(i * .2)
                     scene.step(dt.datetime(2026, 1, 9, 10, 9, 12), 2 if i < 55 else 0.2, True)
-                    im = theme.draw(scene)
+                    im = themes.picture(theme, scene)
                 buf = io.BytesIO()
-                im.resize((W * 3 // 4, H * 3 // 4), Image.LANCZOS).save(buf, "PNG")
+                im.resize((im.width * 3 // 4, im.height * 3 // 4), Image.LANCZOS).save(buf, "PNG")
                 self.previews = {k: v for k, v in self.previews.items() if k[0] != name}
                 self.previews[key] = buf.getvalue()
             return self.previews[key]
@@ -435,7 +442,7 @@ def main():
     screen.start()
     threading.Thread(target=app.weather_loop, daemon=True).start()
     tray = Tray(os.path.join(HERE, "assets", "icon.ico"), [(k, t.name) for k, t in THEMES.items()], lambda: app.settings["theme"],
-                on_open=open_window, on_theme=lambda name: app.change({"theme": name}), on_restart=app.restart, on_close=close)
+                on_open=open_window, on_theme=lambda name: app.change({"theme": name}), on_rotate=app.rotate, on_restart=app.restart, on_close=close)
     tray.start()
     if not quiet:
         open_window()

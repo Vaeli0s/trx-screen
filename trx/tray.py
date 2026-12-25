@@ -1,6 +1,6 @@
 """The icon next to the clock. Plain Windows calls, so nothing extra has to be installed.
 
-Click it to open the window. Right-click it for the themes, a restart of the screen, and closing the app.
+Click it to open the window. Right-click it for the themes, rotating, a restart of the screen, and closing the app.
 """
 import ctypes
 import logging
@@ -12,7 +12,7 @@ WNDPROC = ctypes.WINFUNCTYPE(LRESULT, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
 WM_DESTROY, WM_CLOSE, WM_TIMER, WM_CONTEXTMENU, WM_TRAY = 0x2, 0x10, 0x113, 0x7B, 0x8001
 CLICK, KEY_CLICK = 0x400, 0x401
 ADD, DELETE, SET_VERSION = 0, 2, 4
-OPEN, RESTART, CLOSE, THEME = 1, 2, 3, 100
+OPEN, RESTART, CLOSE, ROTATE, THEME = 1, 2, 3, 4, 100
 SEPARATOR = 0x800
 
 
@@ -50,10 +50,10 @@ def _calls():
 
 
 class Tray:
-    def __init__(self, icon, themes, current, on_open, on_theme, on_restart, on_close):
+    def __init__(self, icon, themes, current, on_open, on_theme, on_rotate, on_restart, on_close):
         """themes is [(id, name)]; current() gives the id of the theme that is showing."""
         self.icon, self.themes, self.current = icon, themes, current
-        self.actions = {OPEN: on_open, RESTART: on_restart, CLOSE: on_close}
+        self.actions = {OPEN: on_open, ROTATE: on_rotate, RESTART: on_restart, CLOSE: on_close}
         self.on_theme = on_theme
         self.hwnd, self.added, self.data = None, False, None
         self.thread = threading.Thread(target=self._run, daemon=True)
@@ -132,6 +132,7 @@ class Tray:
         if self.current() in ids:
             u.CheckMenuRadioItem(menu, THEME, THEME + len(ids) - 1, THEME + ids.index(self.current()), 0)
         u.AppendMenuW(menu, SEPARATOR, 0, None)
+        u.AppendMenuW(menu, 0, ROTATE, "Rotate")
         u.AppendMenuW(menu, 0, RESTART, "Restart the screen")
         u.AppendMenuW(menu, 0, CLOSE, "Close TRX Screen")
         return menu

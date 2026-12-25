@@ -8,7 +8,6 @@ PAPER, TUBE, INK, SOFT = (252, 253, 254), (233, 237, 242), (22, 27, 38), (92, 10
 COOL = {"sky": (132, 206, 240), "mint": (134, 217, 184), "lilac": (190, 178, 242), "silver": (190, 200, 212)}
 WARM, HOT = (255, 194, 92), (255, 122, 104)
 T_MIN, T_MAX = 25, 110  # 110 keeps the level below the title even when very hot
-TW, TH = 134, 256
 
 
 class Theme:
@@ -18,7 +17,6 @@ class Theme:
     def __init__(self, settings):
         self.cool = COOL.get(settings.get("cool_colour"), COOL["sky"])
         self.phase = [0.0, 1.7]
-        self.xs = np.arange(TW) * 2 * np.pi / TW
 
     def fps(self, scene):
         return 12
@@ -34,17 +32,38 @@ class Theme:
             icon = weather_icon(scene.weather["icon"])
             im.paste(icon, (300 - int(width(t, "bold", 30)) - 44, 32), icon)
             text(d, (300, 98), shorten(scene.settings["city"], "medium", 17, 112), "medium", 17, SOFT, "rs")
-        self.tube(im, d, 20, 0, "Processor", scene, "cpu")
-        self.tube(im, d, 166, 1, "Graphics", scene, "gpu")
+        self.tube(im, d, (20, 120, 134, 256), 0, "Processor", scene, "cpu")
+        self.tube(im, d, (166, 120, 134, 256), 1, "Graphics", scene, "gpu")
         text(d, (22, 418), "Memory", "bold", 17, INK)
         text(d, (298, 418), "%d of %d GB" % (round(scene.ram_used), round(scene.ram_total)), "medium", 17, SOFT, "rs")
-        bar, fill = Image.new("RGB", (280, 18), TUBE), max(18, round(280 * scene.soft("ram")))
-        bar.paste(Image.new("RGB", (fill, 18), HOT if scene.ram > .92 else self.cool), (0, 0), round_mask(fill, 18, 9))
-        im.paste(bar, (20, 434), round_mask(280, 18, 9))
+        self.memory(im, 20, 434, 280, scene)
         return im
 
-    def tube(self, im, d, x, n, title, scene, part):
-        y, temp, use = 120, getattr(scene, part), getattr(scene, part + "_use")
+    def draw_wide(self, scene):
+        im = Image.new("RGB", (H, W), PAPER)
+        d = ImageDraw.Draw(im)
+        text(d, (18, 72), scene.now.strftime("%H:%M"), "bold", 62, INK)
+        text(d, (22, 101), date_text(scene.now), "medium", 17, SOFT)
+        if scene.weather:
+            icon = weather_icon(scene.weather["icon"])
+            im.paste(icon, (20, 143), icon)
+            text(d, (66, 173), "%d°" % round(scene.weather["temp"]), "bold", 30, INK)
+            text(d, (22, 204), shorten(scene.settings["city"], "medium", 17, 170), "medium", 17, SOFT)
+        text(d, (22, 268), "Memory", "bold", 17, INK)
+        text(d, (194, 268), "%d of %d GB" % (round(scene.ram_used), round(scene.ram_total)), "medium", 17, SOFT, "rs")
+        self.memory(im, 20, 282, 176, scene)
+        self.tube(im, d, (218, 20, 115, 280), 0, "Processor", scene, "cpu")
+        self.tube(im, d, (345, 20, 115, 280), 1, "Graphics", scene, "gpu")
+        return im
+
+    def memory(self, im, x, y, w, scene):
+        bar, fill = Image.new("RGB", (w, 18), TUBE), max(18, round(w * scene.soft("ram")))
+        bar.paste(Image.new("RGB", (fill, 18), HOT if scene.ram > .92 else self.cool), (0, 0), round_mask(fill, 18, 9))
+        im.paste(bar, (x, y), round_mask(w, 18, 9))
+
+    def tube(self, im, d, box, n, title, scene, part):
+        x, y, TW, TH = box
+        xs, temp, use = np.arange(TW) * 2 * np.pi / TW, getattr(scene, part), getattr(scene, part + "_use")
         body = np.empty((TH, TW, 3), np.float32)
         body[:] = TUBE
         if temp is not None:
@@ -55,7 +74,7 @@ class Theme:
             colour = np.array((self.cool, WARM, HOT)[getattr(scene, part + "_zone")], np.float32)
             rows = np.arange(TH)[:, None]
             for shift, tint in ((2.4, .5), (0.0, 1.0)):  # a pale wave behind, the full colour in front
-                top = TH * (1 - level) + size * np.sin(self.xs * (1 if tint == 1 else 1.5) + self.phase[n] * (1 if tint == 1 else -.8) + shift) - (3 if tint < 1 else 0)
+                top = TH * (1 - level) + size * np.sin(xs * (1 if tint == 1 else 1.5) + self.phase[n] * (1 if tint == 1 else -.8) + shift) - (3 if tint < 1 else 0)
                 cover = np.clip(rows - top[None, :] + .5, 0, 1)[..., None]
                 body += (np.array(TUBE, np.float32) * (1 - tint) + colour * tint - body) * cover
         im.paste(Image.fromarray(body.round().astype(np.uint8)), (x, y), round_mask(TW, TH, 38))
@@ -65,6 +84,7 @@ class Theme:
             text(d, (cx, y + 134), "No reading", "bold", 18, INK, "ms")
         else:
             num = str(round(temp))
-            text(d, (cx, y + 152), num, "bold", 76, INK, "ms")
-            text(d, (cx + width(num, "bold", 76) / 2 + 1, y + 124), "°", "medium", 34, INK)
+            big = 76 if TW > 130 else 66 if len(num) < 3 else 52  # three digits must fit in a narrow tube
+            text(d, (cx, y + 76 + big), num, "bold", big, INK, "ms")
+            text(d, (cx + width(num, "bold", big) / 2 + 1, y + 86 + big // 2), "°", "medium", 34, INK)
         text(d, (cx, y + TH - 24), "–" if use is None else "%d%% busy" % round(use), "bold", 16, INK, "ms")

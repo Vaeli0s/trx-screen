@@ -3,7 +3,23 @@ import importlib
 import logging
 import os
 
+from PIL import Image
+
+from trx.draw import H, W
+
 ORDER = ["tubes", "dashboard", "flip", "campfire", "aquarium", "terminal", "gif"]
+
+
+def picture(theme, scene):
+    """The page to show: 320 x 480, or 480 x 320 when the screen lies on its side."""
+    if not scene.wide:
+        return theme.draw(scene)
+    if hasattr(theme, "draw_wide"):
+        return theme.draw_wide(scene)
+    page = theme.draw(scene)  # made for an upright screen only: the whole page, smaller, in the middle
+    out, small = Image.new("RGB", (H, W), page.getpixel((2, H // 2))), page.resize((W * W // H, W), Image.LANCZOS)
+    out.paste(small, ((H - small.width) // 2, 0))
+    return out
 
 
 def load_all():

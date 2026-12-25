@@ -36,6 +36,19 @@ class Sending(unittest.TestCase):
     def test_command_layout(self):
         self.assertEqual(lcd.Screen._pack(1, 2, 319, 479, 197), bytes((0, 64, 36, 253, 223, 197)))
 
+    def test_turning(self):
+        class Port:
+            def write(self, b):
+                pass
+        for turn, corner in ((0, (0, 0)), (90, (0, 319)), (180, (479, 319)), (270, (479, 0))):  # clockwise: top left goes to top right first
+            im = Image.new("RGB", (480, 320) if turn % 180 else (320, 480))
+            im.putpixel((0, 0), (255, 255, 255))
+            screen = lcd.Screen()
+            screen.port = Port()
+            screen.show(im, turn)
+            self.assertEqual(screen.shown.shape, (480, 320))
+            self.assertEqual([tuple(map(int, p)) for p in np.argwhere(screen.shown)], [corner])
+
     def test_everything_sent_makes_the_picture(self):
         class Port:
             data = b""
@@ -116,16 +129,24 @@ class Drawing(unittest.TestCase):
         nothing = dict(cpu=None, gpu=None, cpu_use=None, gpu_use=None, ram_used=0.0, ram_total=0.0, weather=None)
         for name, theme in found.items():
             for state in (full, nothing):
-                for moving in (True, False):
-                    with self.subTest(theme=name, moving=moving, empty=state is nothing):
-                        t, scene = theme(SETTINGS), Scene(SETTINGS)
+                for moving, turn in ((True, 0), (False, 0), (True, 90), (False, 270)):
+                    with self.subTest(theme=name, moving=moving, turn=turn, empty=state is nothing):
+                        settings = dict(SETTINGS, turn=turn)
+                        t, scene = theme(settings), Scene(settings)
                         for i in range(12):
                             for key, value in state.items():
                                 setattr(scene, key, value)
                             scene.step(dt.datetime(2026, 12, 31, 23, 59, 55) + dt.timedelta(seconds=i), 0.1, moving)
-                            im = t.draw(scene)
-                            self.assertEqual((im.size, im.mode), ((320, 480), "RGB"))
+                            im = themes.picture(t, scene)
+                            self.assertEqual((im.size, im.mode), ((480, 320) if turn else (320, 480), "RGB"))
                             self.assertGreater(t.fps(scene), 0)
+
+    def test_a_theme_made_for_upright_only_still_fits(self):
+        class Old:
+            def draw(self, scene):
+                return Image.new("RGB", (320, 480), (200, 10, 10))
+        im = themes.picture(Old(), Scene(dict(SETTINGS, turn=90)))
+        self.assertEqual((im.size, im.getpixel((0, 0)), im.getpixel((240, 160))), ((480, 320), (200, 10, 10), (200, 10, 10)))
 
     def test_colours_do_not_flicker(self):
         zone, seen = COOL, []
@@ -156,25 +177,30 @@ class TrayIcon(unittest.TestCase):
     def test_menu(self):
         done = []
         names = [(k, t.name) for k, t in themes.load_all().items()]
-        t = Tray("", names, lambda: "campfire", lambda: done.append("open"), done.append, lambda: done.append("restart"), lambda: done.append("close"))
+        t = Tray("", names, lambda: "campfire", lambda: done.append("open"), done.append, lambda: done.append("rotate"), lambda: done.append("restart"), lambda: done.append("close"))
         t.user = tray._calls()[0]
         menu = t.build_menu()
         try:
-            self.assertEqual(t.user.GetMenuItemCount(menu), len(names) + 5)
+            self.assertEqual(t.user.GetMenuItemCount(menu), len(names) + 6)
             checked = [k for i, (k, _) in enumerate(names) if t.user.GetMenuState(menu, tray.THEME + i, 0) & 8]
             self.assertEqual(checked, ["campfire"])
         finally:
             t.user.DestroyMenu(menu)
-        for what in (tray.OPEN, tray.THEME + 1, tray.RESTART, tray.CLOSE):
+        for what in (tray.OPEN, tray.THEME + 1, tray.ROTATE, tray.RESTART, tray.CLOSE):
             t._do(what)
-        self.assertEqual(done, ["open", names[1][0], "restart", "close"])
+        self.assertEqual(done, ["open", names[1][0], "rotate", "restart", "close"])
 
 
 class Settings(unittest.TestCase):
     def test_bad_values_are_ignored(self):
         bad = {"theme": "nope", "gif": "../settings.json", "gif_size": [1], "hot_at": True, "brightness": "9",
-               "animations": 1, "lat": 999, "lon": 1, "city": "x", "other": 1}
+               "animations": 1, "turn": 45, "lat": 999, "lon": 1, "city": "x", "other": 1}
         self.assertEqual(app.clean(bad, app.DEFAULTS), app.DEFAULTS)
+
+    def test_turn(self):
+        self.assertEqual(app.clean({"turn": 270}, app.DEFAULTS)["turn"], 270)
+        self.assertEqual(app.clean({"upside_down": True}, app.DEFAULTS)["turn"], 180)  # saved by the first version
+        self.assertEqual(app.clean({"turn": False}, dict(app.DEFAULTS, turn=90))["turn"], 90)
 
     def test_limits(self):
         s = app.clean({"brightness": 900, "hot_at": 1, "theme": "campfire"}, app.DEFAULTS)
