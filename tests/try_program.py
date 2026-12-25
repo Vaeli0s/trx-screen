@@ -77,7 +77,7 @@ def use(data, started, running):
             return r.read()
 
     names = [t["id"] for t in json.loads(re.search(r"about=(\{.*?\}); let", page).group(1))["themes"]]
-    assert names[:8] == ["tubes", "dashboard", "flip", "campfire", "aquarium", "terminal", "gif", "mine"], names
+    assert names[:9] == ["tubes", "stats", "dashboard", "flip", "campfire", "aquarium", "terminal", "gif", "mine"], names
     assert "extra" in names and "wrong" not in names, names
     for name in names:
         im = Image.open(io.BytesIO(ask("/theme/%s.png" % name)))
