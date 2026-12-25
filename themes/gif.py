@@ -1,4 +1,4 @@
-"""Your own GIF, with the time and temperatures under it or beside it."""
+"""Your own GIF, with the time, use and temperatures under it or beside it."""
 import logging
 import os
 import threading
@@ -6,7 +6,7 @@ import threading
 from PIL import Image, ImageDraw
 
 from trx import gifs
-from trx.draw import H, W, mix, text
+from trx.draw import H, W, mix, text, width
 from trx.places import GIFS
 from trx.scene import is_wide
 
@@ -82,25 +82,31 @@ class Theme:
         hot = (206, 52, 40) if light else (255, 132, 112)
         if self.stats and scene.wide:
             x, right = wide + 14, H - 20
-            text(d, (x - 2, 100), scene.clock(), "bold", 46, ink)
-            text(d, (x, 130), scene.now.strftime("%a ") + str(scene.now.day) + scene.now.strftime(" %b"), "medium", 17, soft)
+            text(d, (x - 2, 76), scene.clock(), "bold", 46, ink)
+            text(d, (x, 106), scene.now.strftime("%a ") + str(scene.now.day) + scene.now.strftime(" %b"), "medium", 17, soft)
             if scene.weather:
-                text(d, (right, 130), scene.degrees(scene.weather["temp"]) + "°", "medium", 17, soft, "rs")
-            for y, name, part in ((198, "CPU", "cpu"), (238, "GPU", "gpu")):
-                text(d, (x, y), name, "medium", 17, soft)
-                value = getattr(scene, part)
-                text(d, (right, y), scene.degrees(value) + ("" if value is None else "°"), "bold", 30, hot if getattr(scene, part + "_zone") == 2 else ink, "rs")
+                text(d, (right, 106), scene.degrees(scene.weather["temp"]) + "°", "medium", 17, soft, "rs")
+            for y, name, part in ((166, "Processor", "cpu"), (242, "Graphics", "gpu")):
+                self.numbers(d, scene, part, name, x, x + 72, y, (ink, soft, hot))
         elif self.stats:
             top = H - STRIP
-            text(d, (20, top + 62), scene.clock(), "bold", 54, ink)
+            text(d, (18, top + 44), scene.clock(), "bold", 46, ink)
             line = scene.now.strftime("%a ") + str(scene.now.day) + scene.now.strftime(" %b")
             if scene.weather:
                 line += "   " + scene.degrees(scene.weather["temp"]) + "°"
-            text(d, (22, top + 94), line, "medium", 17, soft)
-            for y, name, part in ((44, "CPU", "cpu"), (80, "GPU", "gpu")):
-                text(d, (228, top + y), name, "medium", 17, soft, "rs")
-                value = getattr(scene, part)
-                text(d, (300, top + y), scene.degrees(value) + ("" if value is None else "°"), "bold", 30, hot if getattr(scene, part + "_zone") == 2 else ink, "rs")
+            text(d, (300, top + 44), line, "medium", 17, soft, "rs")
+            self.numbers(d, scene, "cpu", "Processor", 20, 92, top + 80, (ink, soft, hot))
+            self.numbers(d, scene, "gpu", "Graphics", 176, 248, top + 80, (ink, soft, hot))
         return im
+
+    @staticmethod
+    def numbers(d, scene, part, name, left, second, y, colours):
+        """Use and temperature next to each other, under the name."""
+        ink, soft, hot = colours
+        value = getattr(scene, part)
+        text(d, (left, y), name, "medium", 17, soft)
+        use = scene.percent(getattr(scene, part + "_use"))
+        text(d, (left, y + 30), use, "bold", 27, ink)
+        text(d, (max(second, left + width(use, "bold", 27) + 12), y + 30), scene.degrees(value) + ("" if value is None else "°"), "bold", 27, hot if getattr(scene, part + "_zone") == 2 else ink)
 
     draw_wide = draw

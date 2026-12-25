@@ -31,6 +31,11 @@ class Scene:
     cpu, gpu temperature in degrees, or None when there is no reading
     cpu_use, gpu_use   0 to 100, or None
     cpu_zone, gpu_zone COOL, WARM or HOT
+    cores    use of every processor thread, a list of 0 to 100
+    cpu_ghz, gpu_ghz     speed, or None
+    cpu_power, gpu_power watts, or None
+    gpu_mem_used, gpu_mem_total   video memory in GB, or None
+    gpu_fan  0 to 100, or None
     ram_used, ram_total in GB
     weather  {"temp": 5.1, "icon": "rain"} or None; the icon names are in draw.weather_icon
     soft     the same readings, but gliding from one value to the next: scene.soft("cpu")
@@ -39,6 +44,7 @@ class Scene:
     Ready to write, the way people chose in the window:
     clock()        "14:05" or "2:05"
     degrees(temp)  "64", or "147" in Fahrenheit, or "--" when there is no reading
+    percent(use)   "34%", or "--" when there is no reading
     """
 
     def __init__(self, settings):
@@ -46,6 +52,9 @@ class Scene:
         self.t = self.dt = 0.0
         self.now = self.weather = None
         self.cpu = self.gpu = self.cpu_use = self.gpu_use = None
+        self.cpu_ghz = self.gpu_ghz = self.cpu_power = self.gpu_power = None
+        self.gpu_mem_used = self.gpu_mem_total = self.gpu_fan = None
+        self.cores = []
         self.cpu_zone = self.gpu_zone = COOL
         self.ram_used, self.ram_total = 0.0, 1.0
         self.animate = True
@@ -66,14 +75,28 @@ class Scene:
     def degrees(self, temp):
         return "--" if temp is None else str(round(fahrenheit(temp) if self.settings.get("unit") == "f" else temp))
 
+    @staticmethod
+    def percent(use):
+        return "--" if use is None else "%d%%" % round(use)
+
+    @property
+    def gpu_mem(self):
+        """How full the video memory is, from 0 to 1, or None."""
+        return max(0.0, min(1.0, self.gpu_mem_used / self.gpu_mem_total)) if self.gpu_mem_total and self.gpu_mem_used is not None else None
+
     def step(self, now, dt, animate):
         self.now, self.animate = now, animate
         self.dt = dt if animate else 0.0
         self.t += self.dt
         k = 1 - math.exp(-dt * 3) if animate else 1.0
-        for name in ("cpu", "gpu", "cpu_use", "gpu_use", "ram"):
+        for name in ("cpu", "gpu", "cpu_use", "gpu_use", "ram", "gpu_mem"):
             v, old = getattr(self, name), self._soft.get(name)
             self._soft[name] = v if v is None or old is None else old + (v - old) * k
+
+    def example(self, t=0.0):
+        """Made-up extra readings, for pictures of a theme."""
+        self.cpu_ghz, self.cpu_power, self.gpu_ghz, self.gpu_power, self.gpu_fan, self.gpu_mem_used, self.gpu_mem_total = 4.2, 65, 1.8, 90, 40, 3.4, 8.0
+        self.cores = [max(4, min(96, 34 + 44 * math.sin(i * 2.4 + t * .9) * math.cos(i * .7 + t * .23))) for i in range(16)]
 
     def soft(self, name, missing=0.0):
         v = self._soft.get(name)

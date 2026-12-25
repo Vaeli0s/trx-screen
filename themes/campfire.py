@@ -17,10 +17,10 @@ FLAME = np.array([(0, 0, 0), (90, 28, 24), (150, 40, 22), (206, 64, 22), (240, 1
 FW, FH = 24, 36  # the fire's width and height
 # where everything goes: grid size, first row of the ground and of the soil, left side and bottom row of the fire,
 # tent, cat, trees (middle, top, bottom), and the part of the sky behind the clock, which stays empty
-UPRIGHT = dict(w=80, h=120, ground=84, soil=102, fx=28, base=94, tent=(3, 78), cat=(58, 88),
-               trees=((4, 52, 90), (15, 60, 88), (75, 50, 90), (66, 61, 88)), clock=(13, 4, 67, 41), stars=40, sky=42)
-WIDE = dict(w=120, h=80, ground=53, soil=67, fx=68, base=62, tent=(40, 47), cat=(97, 56),
-            trees=((4, 40, 58), (16, 48, 57), (25, 42, 56), (116, 18, 59), (106, 27, 57)), clock=(4, 3, 63, 40), stars=62, sky=6)
+UPRIGHT = dict(w=80, h=120, ground=79, soil=96, fx=28, base=89, tent=(3, 73), cat=(58, 83),
+               trees=((4, 47, 85), (15, 55, 83), (75, 45, 85), (66, 56, 83)), clock=(13, 4, 67, 41), stars=40, sky=42)
+WIDE = dict(w=120, h=80, ground=51, soil=65, fx=68, base=60, tent=(40, 45), cat=(97, 54),
+            trees=((4, 38, 56), (16, 46, 55), (25, 40, 54), (116, 16, 57), (106, 25, 55)), clock=(4, 3, 63, 40), stars=62, sky=6)
 
 TENT = sprite([
     ".........oo.........",
@@ -153,16 +153,7 @@ class Theme:
         pixel_text(g, x, y + 19, now.strftime("%a ").upper() + str(now.day) + now.strftime(" %b").upper(), MUTED, align=align)
         if w:
             pixel_text(g, x, y + 27, scene.degrees(w["temp"]) + "°" + (" " + w["icon"].split("-")[0].upper() if covered else ""), MUTED, align=align)
-        if scene.wide:
-            pixel_stats(g, 70, scene, MUTED, (CREAM, WARM, HOT))
-            return enlarge(g)
-        for x, name, part in ((14, "CPU", "cpu"), (40, "GPU", "gpu")):
-            v = getattr(scene, part)
-            pixel_text(g, x, 104, name, MUTED, align="centre")
-            pixel_text(g, x + 1, 111, scene.degrees(v) + "°", (CREAM, WARM, HOT)[getattr(scene, part + "_zone")], LARGE, align="centre")
-        pixel_text(g, 66, 104, "RAM", MUTED, align="centre")
-        pixel_text(g, 64, 111, str(round(100 * scene.ram)), CREAM, LARGE, align="centre")
-        pixel_text(g, 71, 113, "%", CREAM)
+        pixel_stats(g, 67 if scene.wide else 98, scene, MUTED, (CREAM, WARM, HOT))
         return enlarge(g)
 
     draw_wide = draw

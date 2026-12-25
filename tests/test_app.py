@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import app  # noqa: E402
 import themes  # noqa: E402
-from trx import gifs, lcd, pages, screens, tray  # noqa: E402
+from trx import gifs, lcd, pages, screens, sensors, tray  # noqa: E402
 from trx.tray import Tray  # noqa: E402
 from trx.scene import COOL, HOT, WARM, Scene, heat_zone  # noqa: E402
 
@@ -126,9 +126,10 @@ class DroppingOut(unittest.TestCase):
 class Drawing(unittest.TestCase):
     def test_every_theme_in_every_state(self):
         found = themes.load_all()
-        self.assertGreaterEqual(len(found), 8)
-        full = dict(cpu=71.4, gpu=100.0, cpu_use=100.0, gpu_use=0.0, ram_used=63.9, ram_total=64.0, weather={"temp": -12.4, "icon": "snow"})
-        nothing = dict(cpu=None, gpu=None, cpu_use=None, gpu_use=None, ram_used=0.0, ram_total=0.0, weather=None)
+        self.assertGreaterEqual(len(found), 9)
+        more = dict(cores=[100.0, 0.0] * 64, cpu_ghz=5.7, cpu_power=253.0, gpu_ghz=2.9, gpu_power=600.0, gpu_fan=100.0, gpu_mem_used=23.9, gpu_mem_total=24.0)
+        full = dict(more, cpu=71.4, gpu=100.0, cpu_use=100.0, gpu_use=0.0, ram_used=63.9, ram_total=64.0, weather={"temp": -12.4, "icon": "snow"})
+        nothing = dict({k: None for k in more}, cores=[], cpu=None, gpu=None, cpu_use=None, gpu_use=None, ram_used=0.0, ram_total=0.0, weather=None)
         for name, theme in found.items():
             for state in (full, nothing):
                 for moving, turn, unit, clock in ((True, 0, "c", "24"), (False, 0, "f", "12"), (True, 90, "f", "12"), (False, 270, "c", "24")):
@@ -143,6 +144,21 @@ class Drawing(unittest.TestCase):
                             self.assertEqual((im.size, im.mode), ((480, 320) if turn else (320, 480), "RGB"))
                             self.assertGreater(t.fps(scene), 0)
 
+    def test_every_theme_shows_use(self):
+        for name, theme in themes.load_all().items():
+            for turn in (0, 90):
+                seen = []
+                for use in (3, 58):
+                    s = dict(SETTINGS, turn=turn, animations=False)
+                    t, scene = theme(s), Scene(s)
+                    scene.cpu, scene.gpu, scene.cpu_use, scene.gpu_use, scene.ram_used, scene.ram_total = 50, 50, use, 3, 8, 16
+                    scene.cores = [30] * 8
+                    if hasattr(t, "loader"):
+                        t.loader.join(30)
+                    scene.step(dt.datetime(2026, 12, 31, 9, 5), 0.1, False)
+                    seen.append(themes.picture(t, scene).tobytes())
+                self.assertNotEqual(*seen, (name, turn))
+
     def test_every_colour(self):
         scene = Scene(SETTINGS)
         scene.step(dt.datetime(2026, 12, 31, 9, 5), 0.1, False)
@@ -153,10 +169,11 @@ class Drawing(unittest.TestCase):
             self.assertEqual(len(looks), len(getattr(theme, "colours", {})), name)
 
     def test_your_page_with_every_piece(self):
-        pieces = [pages.piece(k, 160, 40 + 30 * i, 60, "#ffffff", look) for i, (k, look) in enumerate(
-            [(k, look) for k in pages.KINDS for look in (pages.LOOKS if k in pages.READINGS else ("number",))])]
+        every = [pages.piece(k, 160, 240, 60, "#ffffff", look) for k in pages.KINDS for look in (pages.LOOKS if k in pages.READINGS else ("number",))]
+        half = len(every) // 2
+        self.assertLessEqual(len(every) - half, pages.MOST)
         for turn, way in ((0, "upright"), (90, "wide")):
-            for corner in ((0, 0), (999, 999)):
+            for corner, pieces in (((0, 0), every[:half]), ((999, 999), every[:half]), ((0, 0), every[half:]), ((999, 999), every[half:])):
                 old = pages.start()
                 mine = pages.clean({way: {"pieces": [dict(p, x=corner[0], y=corner[1]) for p in pieces]}}, old, [])
                 s = dict(SETTINGS, turn=turn, pages=mine)
@@ -178,6 +195,30 @@ class Drawing(unittest.TestCase):
             zone = heat_zone(temp, 85, zone)
             seen.append(zone)
         self.assertEqual(seen, [COOL, WARM, WARM, WARM, COOL, WARM, HOT, HOT, HOT, WARM, COOL])
+
+
+class Readings(unittest.TestCase):
+    def test_this_pc(self):
+        s = sensors.Sensors()
+        app.time.sleep(.3)
+        r = s.read()
+        self.assertEqual(len(r["cores"]), os.cpu_count())
+        self.assertTrue(all(0 <= v <= 100 for v in r["cores"] + [r["cpu_use"]]))
+        self.assertLess(abs(sum(r["cores"]) / len(r["cores"]) - r["cpu_use"]), 12)  # two ways to ask, one answer
+        self.assertTrue(0 < r["ram_used"] < r["ram_total"])
+
+    def test_other_graphics_cards(self):
+        s, real = sensors.Sensors(), sensors.read_afterburner
+        s.gpu.dev = None  # no NVIDIA card
+        try:
+            sensors.read_afterburner = lambda: {"GPU temperature": 61.0, "GPU usage": 40.0, "Core clock": 2400.0, "Memory usage": 2048.0, "CPU power": 65.0, "CPU1 clock": 4200.0}
+            r = s.read()
+            self.assertEqual([r[k] for k in ("gpu_temp", "gpu_use", "gpu_ghz", "gpu_mem_used", "gpu_mem_total", "gpu_power", "cpu_power", "cpu_ghz")], [61, 40, 2.4, 2, None, None, 65, 4.2])
+            sensors.read_afterburner = dict
+            r = s.read()
+            self.assertEqual([r[k] for k in ("cpu_temp", "gpu_temp", "gpu_use", "cpu_ghz", "gpu_power")], [None] * 5)
+        finally:
+            sensors.read_afterburner = real
 
 
 class Gifs(unittest.TestCase):

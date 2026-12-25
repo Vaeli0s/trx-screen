@@ -3,7 +3,7 @@ import math
 
 from PIL import Image, ImageDraw
 
-from trx.draw import H, W, mix, text, weather_icon
+from trx.draw import H, W, mix, text, weather_icon, width
 from trx.scene import fahrenheit, is_wide
 
 CREAM, RIM = (246, 239, 221), (201, 192, 168)
@@ -67,8 +67,6 @@ class Theme:
         for c in self.gauges.values():
             for t in range(LOW, HIGH + 1, 20):
                 text(d, at(c, GR - 22, angle(t)), str(round(fahrenheit(t)) if self.fahrenheit else t), "din-bold", 12, INK, "mm")
-        text(d, (self.gauges["cpu"][0], self.names), "Processor", "din", 17, CREAM, "ms")
-        text(d, (self.gauges["gpu"][0], self.names), "Graphics", "din", 17, CREAM, "ms")
         return im
 
     @staticmethod
@@ -121,6 +119,10 @@ class Theme:
             temp, zone = getattr(scene, part), getattr(scene, part + "_zone")
             num = scene.degrees(temp)
             text(d, (c[0], c[1] + 48), num + ("" if temp is None else "°"), "din-bold", 30 if len(num) < 3 else 24, RED if zone == 2 else INK, "ms")
+            name, use = {"cpu": "Processor", "gpu": "Graphics"}[part], scene.percent(getattr(scene, part + "_use"))
+            left = c[0] - (width(name, "din", 17) + 7 + width(use, "din-bold", 23)) / 2
+            text(d, (left, self.names), name, "din", 17, CREAM)
+            text(d, (left + width(name, "din", 17) + 7, self.names), use, "din-bold", 23, CREAM)
             deg = angle(scene.soft(part, LOW))
             self.hand(im, c, self.gr, [(NEEDLE, self.blade(c, deg, 13, 49 * self.gr / 68, 2.8, 1)), (INK, [(*c, 8)]), (RIM, [(*c, 3)])])
         # memory as a fuel gauge

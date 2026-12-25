@@ -16,7 +16,7 @@ WARM, HOT = (206, 104, 12), (206, 40, 49)
 SAND_INK = (150, 104, 60)
 # where everything goes: grid size, first row of the sand, water level when all memory is free and how far it can drop,
 # weeds (left, height, phase), rock, chip, and where the bubbles start
-UPRIGHT = dict(w=80, h=120, sand=98, full=31, drop=22, weeds=((5, 19, 0), (10, 12, 2), (73, 22, 1), (68, 11, 3)), rock=54, chip=23)
+UPRIGHT = dict(w=80, h=120, sand=96, full=31, drop=22, weeds=((5, 19, 0), (10, 12, 2), (73, 22, 1), (68, 11, 3)), rock=54, chip=23)
 WIDE = dict(w=120, h=80, sand=65, full=22, drop=13, weeds=((5, 19, 0), (10, 12, 2), (112, 23, 1), (107, 11, 3), (70, 9, 4)), rock=88, chip=36)
 
 
@@ -112,16 +112,7 @@ class Theme:
         stamp(g, ROCK, at["rock"], SAND_Y - 4), stamp(g, CHIP, at["chip"], SAND_Y - 9)
         self.rise(g, scene, top)
         self.swim(g, scene, top)
-        if scene.wide:
-            pixel_stats(g, 69, scene, SAND_INK, (INK, WARM, HOT))
-            return enlarge(g)
-        for cx, name, part in ((14, "CPU", "cpu"), (40, "GPU", "gpu")):
-            v = getattr(scene, part)
-            pixel_text(g, cx, 103, name, SAND_INK, align="centre")
-            pixel_text(g, cx + 1, 110, scene.degrees(v) + "°", (INK, WARM, HOT)[getattr(scene, part + "_zone")], LARGE, align="centre")
-        pixel_text(g, 66, 103, "RAM", SAND_INK, align="centre")
-        pixel_text(g, 64, 110, str(round(100 * scene.ram)), INK, LARGE, align="centre")
-        pixel_text(g, 71, 112, "%", INK)
+        pixel_stats(g, 67 if scene.wide else 98, scene, SAND_INK, (INK, WARM, HOT))
         return enlarge(g)
 
     draw_wide = draw

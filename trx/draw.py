@@ -176,14 +176,28 @@ def pixel_text(grid, x, y, s, colour, table=SMALL, scale=1, align="left"):
 
 
 def pixel_stats(grid, y, scene, label, colours):
-    """Processor, graphics and memory next to each other on one line, for wide pages."""
-    for x, name, part in ((6, "CPU", "cpu"), (47, "GPU", "gpu"), (86, "RAM", None)):
-        value = scene.degrees(getattr(scene, part)) if part else str(round(100 * scene.ram))
-        pixel_text(grid, x, y + 2, name, label)
-        x += 13
-        pixel_text(grid, x, y, value + ("°" if part else ""), colours[getattr(scene, part + "_zone") if part else 0], LARGE)
-        if not part:
-            pixel_text(grid, x + pixel_width(value, LARGE) + 1, y + 2, "%", colours[0])
+    """Processor, graphics and memory next to each other, from row y: 20 rows, or 11 when the page is wide."""
+    for i, (name, part) in enumerate((("CPU", "cpu"), ("GPU", "gpu"), ("RAM", None))):
+        if part:
+            large, sign, small = scene.degrees(getattr(scene, part)), "°", scene.percent(getattr(scene, part + "_use"))
+        else:
+            used = round(scene.ram_used)
+            large, sign, small = str(min(99, round(100 * scene.ram))), "%", "%dG" % used + "B" * (used < 100 or not scene.wide)
+        colour = colours[getattr(scene, part + "_zone") if part else 0]
+        digits = pixel_width(large, LARGE)
+        if scene.wide:
+            x = (3, 43, 82)[i]
+            pixel_text(grid, x, y, name, label), pixel_text(grid, x, y + 6, small, colours[0])
+            x, y1 = x + 17 + (not part), y + 2
+        else:
+            x, y1 = 14 + 26 * i, y + 6
+            pixel_text(grid, x, y, name, label, align="centre"), pixel_text(grid, x, y + 15, small, colours[0], align="centre")
+            x -= digits // 2 if part else (digits + 4) // 2  # the ° hangs outside, the % does not
+        pixel_text(grid, x, y1, large, colour, LARGE)
+        if part:
+            pixel_text(grid, x + digits + 1, y1, sign, colour, LARGE)
+        else:
+            pixel_text(grid, x + digits + 1, y1 + 2, sign, colour)
 
 
 def sprite(rows, colours):

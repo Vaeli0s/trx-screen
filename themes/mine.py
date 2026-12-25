@@ -8,7 +8,8 @@ from trx import pages
 from trx.draw import H, W, date_text, font, mix, round_mask, text, weather_icon
 
 HOT, WARM = (255, 104, 84), (255, 184, 76)
-NAMES = {"cpu": "Processor", "gpu": "Graphics", "cpu_use": "Processor", "gpu_use": "Graphics", "ram": "Memory"}
+NAMES = {"cpu": "Processor", "gpu": "Graphics", "cpu_use": "Processor", "gpu_use": "Graphics", "ram": "Memory",
+         "gpu_mem": "Video memory", "gpu_fan": "Fan"}
 
 
 class Theme:
@@ -56,6 +57,9 @@ class Theme:
             if p["look"] == "bar":
                 return self.bar(im, d, x, y, size, colour, face, value, share, NAMES[kind])
             line = value
+        elif kind.endswith(("_ghz", "_power")):
+            value = getattr(scene, kind)
+            line = "--" if value is None else "%.1f GHz" % value if kind.endswith("_ghz") else "%d W" % round(value)
         elif kind == "weather":
             if not scene.weather:
                 return self.line(d, x, y, size, colour, face, "--°")
@@ -73,10 +77,12 @@ class Theme:
         """(what to write, how full from 0 to 1, how hot)"""
         if kind == "ram":
             return "%d%%" % round(100 * scene.ram), scene.soft("ram"), 0
+        if kind == "gpu_mem":
+            return scene.percent(None if scene.gpu_mem is None else 100 * scene.gpu_mem), scene.soft("gpu_mem"), 0
         value = getattr(scene, kind)
         if kind in ("cpu", "gpu"):
             return scene.degrees(value) + "°", max(0, min(1, (scene.soft(kind, 20) - 20) / 80)), getattr(scene, kind + "_zone")
-        return "--" if value is None else "%d%%" % round(value), scene.soft(kind) / 100, 0
+        return scene.percent(value), (value or 0) / 100 if kind == "gpu_fan" else scene.soft(kind) / 100, 0
 
     @staticmethod
     def line(d, x, y, size, colour, face, s):

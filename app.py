@@ -173,7 +173,9 @@ class App:
             v, old = data[name], calm.get(key)
             calm[key] = v if v is None or old is None else old + (v - old) * 0.5
             setattr(scene, key, calm[key])
-        scene.ram_used, scene.ram_total = data["ram_used"], data["ram_total"]
+        scene.cores = data.get("cores") or []
+        for key in ("ram_used", "ram_total", "cpu_ghz", "cpu_power", "gpu_ghz", "gpu_power", "gpu_fan", "gpu_mem_used", "gpu_mem_total"):
+            setattr(scene, key, data.get(key))
 
     def draw(self, scene, s):
         """The next picture. A theme with a mistake in it gives way to the first theme."""
@@ -289,6 +291,7 @@ class App:
                     loader.join(30)
                 for i in range(0 if name != "mine" else 65, 70):  # some themes need a moment to fill, so big steps first
                     scene.cpu, scene.gpu = 62 + 9 * math.sin(i * .5) * math.sin(i * .13), 48 + 4 * math.sin(i * .2)
+                    scene.example()
                     scene.step(dt.datetime(2026, 1, 9, 10, 9, 12), 2 if i < 55 else 0.2, True)
                     im = themes.picture(theme, scene)
                 buf = io.BytesIO()

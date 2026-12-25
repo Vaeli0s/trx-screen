@@ -9,7 +9,7 @@ from trx import places
 from trx.draw import H, W
 
 problems = {}  # {file name: what is wrong with it}, for log.txt
-ORDER = ["tubes", "dashboard", "flip", "campfire", "aquarium", "terminal", "gif", "mine"]
+ORDER = ["tubes", "stats", "dashboard", "flip", "campfire", "aquarium", "terminal", "gif", "mine"]
 
 
 def colour_of(name, theme, settings):

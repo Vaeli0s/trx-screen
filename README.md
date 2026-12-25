@@ -1,12 +1,13 @@
 # TRX Screen: free software for TURZX, Turing Smart Screen and other small USB monitors
 
-Animated themes, live processor and graphics card temperatures, a clock, the weather, your own GIFs and your own page on the cheap 3.5", 5" and 7" USB screens from China. For Windows, free and open source. It replaces the program that came with the screen (UsbMonitor, UsbPCMonitor, TURZX). Made by [Spectra](https://spectraprod.com).
+Animated themes, live processor and graphics card (CPU and GPU) use and temperatures, a clock, the weather, your own GIFs and your own page on the cheap 3.5", 5" and 7" USB screens from China. For Windows, free and open source. It replaces the program that came with the screen (UsbMonitor, UsbPCMonitor, TURZX). Made by [Spectra](https://spectraprod.com).
 
 **[Download for Windows](https://github.com/Vaeli0s/trx-screen/releases/latest/download/TRX-Screen-Setup.exe)** (20 MB, nothing else to install)
 
-![Six themes on a 3.5 inch USB screen: water tubes, car dashboard, flip clock, campfire, aquarium and terminal](docs/themes.gif)
+![Eight themes on a 3.5 inch USB screen: water tubes, stats, car dashboard, flip clock, campfire, aquarium, terminal and a GIF](docs/themes.gif)
 
-- **Six animated themes.** The campfire grows as your processor heats up, and it rains there when it rains outside. The fish swim faster when your PC works harder. The flip clock really flips.
+- **Seven animated themes.** All of them show how busy and how hot your processor and graphics card are. The campfire grows as your processor heats up, and it rains there when it rains outside. The fish swim faster when your PC works harder. The flip clock really flips.
+- **All the numbers.** The *Stats* theme adds speed in GHz, power in watts, memory, video memory, and a lit column for every thread of your processor.
 - **Your own page.** Drag the clock, temperatures, weather and text where you want them. Pick sizes, colours and a background picture, and save the page as a file to share.
 - **Your own GIF.** Drop it on the window. GIF, moving WebP and moving PNG files work.
 - **Colours.** Every theme comes in 4 or 5 of them.
@@ -18,13 +19,13 @@ Animated themes, live processor and graphics card temperatures, a clock, the wea
 
 ![Some of the colours the themes come in](docs/colours.png)
 
-![The same six themes on a screen that lies on its side](docs/themes-wide.gif)
+![The same themes on a screen that lies on its side](docs/themes-wide.gif)
 
 ## Make your own page
 
 ![The control window with the page editor: every piece can be dragged, resized and recoloured](docs/window.png)
 
-Choose *Your page* in the window, then drag the pieces on the picture. They snap to the middle and to each other. Temperatures, use and memory can be a number, a ring or a bar. *Save as a file* gives you a small file; send it to a friend, who opens it with *Open a file*. Your background picture goes into the file too, so choose one you are happy to share.
+Choose *Your page* in the window, then drag the pieces on the picture. They snap to the middle and to each other. Temperatures, use, memory, video memory and the fan can be a number, a ring or a bar. Speed and power are numbers. *Save as a file* gives you a small file; send it to a friend, who opens it with *Open a file*. Your background picture goes into the file too, so choose one you are happy to share.
 
 ## Which screens work?
 
@@ -55,7 +56,7 @@ You need a 64-bit Windows 10 or 11, and nothing else.
 
 It does not ask for admin rights. **To update,** download it again and open it; your settings, GIFs and pages stay. **To remove it,** use *Settings > Apps* in Windows.
 
-**Processor temperature** needs [MSI Afterburner](https://www.msi.com/Landing/afterburner/graphics-cards) to be running. It is free and works with any brand of graphics card. Without it you still get the time, the weather, processor use, memory, and the temperature of NVIDIA cards.
+**Processor temperature, speed and power** need [MSI Afterburner](https://www.msi.com/Landing/afterburner/graphics-cards) to be running. It is free and works with any brand of graphics card. Without it you still get the time, the weather, processor use, memory, and everything about NVIDIA cards. Other brands of graphics cards need it too.
 
 **With Python instead:** get [Python 3.10 or newer](https://www.python.org/downloads/), download the code (green **Code** button > **Download ZIP**), unzip it where you want to keep it, and open `install.bat`. To remove it, run `.venv\Scripts\python tools\setup.py --remove` and delete the folder. Moving from this to the installer? Remove it first, then copy `settings.json` and the `gifs` and `pictures` folders to `%LOCALAPPDATA%\TRX Screen`.
 
