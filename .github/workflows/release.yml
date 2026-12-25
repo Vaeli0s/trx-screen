@@ -1,0 +1,43 @@
+# Builds the Windows installer from the code in this repository, tries it out, and adds it to the release of a new version tag.
+name: windows download
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt pyinstaller==6.22.3
+      - name: Inno Setup
+        shell: pwsh
+        run: if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --yes --no-progress }
+      - name: Tests
+        run: python -m unittest discover tests
+      - name: Build
+        run: python tools/build.py
+      - name: Use the program
+        run: python tests/try_program.py "build/TRX Screen/TRX Screen.exe"
+      - name: Install, update and remove it
+        run: python tests/try_installer.py build/TRX-Screen-Setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TRX-Screen-Setup
+          path: build/TRX-Screen-Setup.exe
+      - name: Add it to the release
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$TAG" = "v$(python -c 'from trx import VERSION; print(VERSION)')"
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          gh release create "$TAG" build/TRX-Screen-Setup.exe --verify-tag --title "TRX Screen ${TAG#v}" --notes "$(git tag -l --format='%(contents:body)' "$TAG")"

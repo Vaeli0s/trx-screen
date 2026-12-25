@@ -6,7 +6,8 @@ import threading
 from PIL import Image, ImageDraw
 
 from trx import gifs
-from trx.draw import H, ROOT, W, mix, text
+from trx.draw import H, W, mix, text
+from trx.places import GIFS
 from trx.scene import is_wide
 
 STRIP = 132  # height of the part with the numbers
@@ -25,7 +26,7 @@ class Theme:
         name = settings.get("gif")
         if name:
             self.message = "Getting your GIF ready"
-            path = os.path.join(ROOT, "gifs", os.path.basename(name))
+            path = os.path.join(GIFS, os.path.basename(name))
             if is_wide(settings):
                 room = (H - SIDE if self.stats else H, W)
             else:

@@ -14,4 +14,4 @@ title: "Screen: "
 
 **What happens with TRX Screen** (a photo helps):
 
-**Last lines of `log.txt`, if there is one:**
+**Last lines of `log.txt`, if there is one** (paste `%LOCALAPPDATA%\TRX Screen` into the address bar of a folder window)**:**

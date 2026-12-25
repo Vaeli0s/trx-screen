@@ -27,17 +27,16 @@ import serial
 from PIL import Image, ImageDraw
 
 import themes
-from trx import gifs, lcd, pages, screens, weather
+from trx import VERSION, gifs, lcd, pages, screens, weather
 from trx.draw import H, W, text
+from trx.places import DATA, GIFS, ROOT, prepare
 from trx.scene import Scene, heat_zone, is_wide
 from trx.sensors import Sensors
 from trx.tray import Tray
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-GIFS = os.path.join(HERE, "gifs")
-PORT = 47635
+PORT = int(os.environ.get("TRX_PORT") or 47635)
 URL = "http://127.0.0.1:%d/" % PORT
-SETTINGS_FILE = os.path.join(HERE, "settings.json")
+SETTINGS_FILE = os.path.join(DATA, "settings.json")
 DEFAULTS = {"theme": "tubes", "animations": True, "brightness": 80, "hot_at": 85, "turn": 0,
             "unit": "c", "clock": "24", "colours": {}, "gif": "planet.gif", "gif_size": "balanced", "gif_stats": True,
             "night": False, "night_from": 22, "night_to": 7, "night_brightness": 20, "screen": "auto",
@@ -346,7 +345,7 @@ def make_handler(app, close, token):
     about = json.dumps({
         "themes": [{"id": k, "name": t.name, "options": getattr(t, "options", ()), "colours": [(c, *v) for c, v in getattr(t, "colours", {}).items()]} for k, t in THEMES.items()],
         "screens": [(k, m.name) for k, m in screens.MODELS.items()],
-        "kinds": pages.KINDS, "readings": pages.READINGS, "looks": pages.LOOKS, "most": pages.MOST, "start": pages.START,
+        "version": VERSION, "kinds": pages.KINDS, "readings": pages.READINGS, "looks": pages.LOOKS, "most": pages.MOST, "start": pages.START,
     }).replace("<", "\\u003c")
 
     class Handler(BaseHTTPRequestHandler):
@@ -382,7 +381,7 @@ def make_handler(app, close, token):
             if not self.allowed(path == "/state"):
                 return self.reply({"error": "not allowed"}, code=403)
             if path == "/":
-                with open(os.path.join(HERE, "window.html"), encoding="utf-8") as f:
+                with open(os.path.join(ROOT, "window.html"), encoding="utf-8") as f:
                     page = f.read().replace("__TOKEN__", token).replace("__ABOUT__", about)
                 return self.reply(page.encode(), "text/html; charset=utf-8")
             if path == "/hello":
@@ -478,14 +477,31 @@ def already_running():
         return False
 
 
+def close_running():
+    """Ask the app that is running to close, and wait until it has. The installer does this before an update."""
+    if already_running():
+        with urllib.request.urlopen(URL, timeout=5) as r:
+            token = re.search(r'token="([^"]+)"', r.read().decode()).group(1)
+        urllib.request.urlopen(urllib.request.Request(URL + "quit", b"{}", {"X-Token": token}), timeout=5).close()
+        end = time.monotonic() + 15
+        while already_running() and time.monotonic() < end:
+            time.sleep(.2)
+        time.sleep(3)  # it still says goodbye on the screen
+
+
 def main():
+    if "--close" in sys.argv:
+        return close_running()
     quiet = "--no-window" in sys.argv
     if already_running():
         if not quiet:
             open_window()
         return
+    prepare()
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(message)s", handlers=[
-        logging.handlers.RotatingFileHandler(os.path.join(HERE, "log.txt"), maxBytes=200_000, backupCount=1, encoding="utf-8", delay=True)])
+        logging.handlers.RotatingFileHandler(os.path.join(DATA, "log.txt"), maxBytes=200_000, backupCount=1, encoding="utf-8", delay=True)])
+    for name, why in themes.problems.items():
+        logging.warning("theme %s could not be loaded\n%s", name, why)
     app = App()
 
     def close():  # from another thread, because the server waits for its own requests to end
@@ -497,7 +513,7 @@ def main():
     screen = threading.Thread(target=app.screen_loop)
     screen.start()
     threading.Thread(target=app.weather_loop, daemon=True).start()
-    tray = Tray(os.path.join(HERE, "assets", "icon.ico"), [(k, t.name) for k, t in THEMES.items()], lambda: app.settings["theme"],
+    tray = Tray(os.path.join(ROOT, "assets", "icon.ico"), [(k, t.name) for k, t in THEMES.items()], lambda: app.settings["theme"],
                 on_open=open_window, on_theme=lambda name: app.change({"theme": name}), on_rotate=app.rotate, on_restart=app.restart, on_close=close)
     tray.start()
     if not quiet:

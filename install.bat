@@ -6,7 +6,9 @@ where py >nul 2>nul && set "PY=py -3"
 %PY% -c "import sys; sys.exit(sys.version_info < (3, 10))" >nul 2>nul
 if errorlevel 1 (
   echo TRX Screen needs Python 3.10 or newer.
-  echo Get it from https://www.python.org/downloads/ and run this file again.
+  echo Get it from https://www.python.org/downloads/ and run this file again,
+  echo or use the installer, which needs nothing else:
+  echo https://github.com/Vaeli0s/trx-screen/releases/latest
   pause
   exit /b 1
 )

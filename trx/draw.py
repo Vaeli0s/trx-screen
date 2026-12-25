@@ -6,8 +6,9 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from .places import ROOT
+
 W, H = 320, 480
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _USER = os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Windows\Fonts")
 _WIN = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
 _FREE = os.path.join(ROOT, "assets", "fonts", "Urbanist.ttf")

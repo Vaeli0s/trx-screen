@@ -7,9 +7,7 @@ import zlib
 
 from PIL import Image, UnidentifiedImageError
 
-from .draw import ROOT
-
-PICTURES = os.path.join(ROOT, "pictures")  # backgrounds, made smaller
+from .places import PICTURES
 
 KINDS = {"time": "Time", "date": "Date", "weather": "Weather", "city": "City", "text": "Text",
          "cpu": "Processor heat", "gpu": "Graphics heat", "cpu_use": "Processor use", "gpu_use": "Graphics use", "ram": "Memory"}

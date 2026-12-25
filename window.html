@@ -167,7 +167,7 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
       <p class="hint" id="city-hint" role="status" hidden></p>
     </div>
   </form>
-  <footer><button id="quit" type="button">Close TRX Screen</button><p id="made">Made by <a href="https://spectraprod.com" target="_blank" rel="noopener noreferrer">Spectra</a></p></footer>
+  <footer><button id="quit" type="button">Close TRX Screen</button><p id="made">Made by <a href="https://spectraprod.com" target="_blank" rel="noopener noreferrer">Spectra</a><span id="version"></span></p></footer>
 </main>
 <div id="gone"><h1 id="gone-title"></h1><p id="gone-text"></p></div>
 <script>
@@ -178,7 +178,7 @@ const options=id=>{const has=(about.themes.find(t=>t.id===id)||{options:[]}).opt
 let colours={};
 function swatches(id){const t=about.themes.find(t=>t.id===id),all=t?t.colours:[];$("colours-row").hidden=!all.length;if($("colours").dataset.of!==id){$("colours").dataset.of=id;$("colours").replaceChildren(...all.map(([key,name,rgb])=>{const l=document.createElement("label"),i=document.createElement("input"),c=document.createElement("i");i.type="radio";i.name="colour";i.value=key;c.style.background=`rgb(${rgb.join(" ")})`;l.append(i,c,name);i.onchange=()=>{colours[id]=key;save(()=>({colours:{...colours}}))};return l}))}const now=all.length&&fits("colour",colours[id]||all[0][0]);if(now)now.checked=true}
 for(const s of ["night-from","night-to"])for(let h=0;h<24;h++)$(s).append(new Option("",h));
-$("model").append(new Option("Find it for me","auto"),...about.screens.map(([k,n])=>new Option(n,k)));
+$("version").textContent=", version "+about.version;$("model").append(new Option("Find it for me","auto"),...about.screens.map(([k,n])=>new Option(n,k)));
 function pictures(st){$("themes").classList.toggle("wide",st.settings.turn%180===90);document.querySelectorAll("[data-theme]").forEach(p=>{const id=p.dataset.theme,now=st.pictures[id];if(seen[id]!==now){seen[id]=now;p.src=`/theme/${encodeURIComponent(id)}.png?${now}`}})}
 const api=async(path,body)=>{const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Token":token,"Content-Type":"application/json"},body:body&&JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r.json()};
 const paint=el=>el.style.setProperty("--at",(el.value-el.min)/(el.max-el.min)*100+"%");

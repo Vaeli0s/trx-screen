@@ -2,6 +2,8 @@
 
 Animated themes, live processor and graphics card temperatures, a clock, the weather, your own GIFs and your own page on the cheap 3.5", 5" and 7" USB screens from China. For Windows, free and open source. It replaces the program that came with the screen (UsbMonitor, UsbPCMonitor, TURZX). Made by [Spectra](https://spectraprod.com).
 
+**[Download for Windows](https://github.com/Vaeli0s/trx-screen/releases/latest/download/TRX-Screen-Setup.exe)** (20 MB, nothing else to install)
+
 ![Six themes on a 3.5 inch USB screen: water tubes, car dashboard, flip clock, campfire, aquarium and terminal](docs/themes.gif)
 
 - **Six animated themes.** The campfire grows as your processor heats up, and it rains there when it rains outside. The fish swim faster when your PC works harder. The flip clock really flips.
@@ -45,15 +47,17 @@ Many shops sell the same few screens under their own names, so the **USB ID** co
 
 ## Install
 
-You need Windows 10 or 11 and [Python 3.10 or newer](https://www.python.org/downloads/).
+You need a 64-bit Windows 10 or 11, and nothing else.
 
-1. Download the [latest version](../../releases/latest) (*Source code (zip)*) and unzip it where you want to keep it.
-2. Close the program that came with the screen. Only one program can use the screen at a time.
-3. Open `install.bat`. It makes a desktop shortcut and asks if the app should start with Windows.
+1. **[Download TRX-Screen-Setup.exe](https://github.com/Vaeli0s/trx-screen/releases/latest/download/TRX-Screen-Setup.exe)** (20 MB) and open it.
+2. Windows may say *Windows protected your PC*, because the app is new and not signed with a paid certificate. Click *More info*, then *Run anyway*. GitHub builds the file from the code on this page, and you can [see it do so](../../actions/workflows/release.yml).
+3. Close the program that came with the screen. Only one program can use the screen at a time.
+
+It does not ask for admin rights. **To update,** download it again and open it; your settings, GIFs and pages stay. **To remove it,** use *Settings > Apps* in Windows.
 
 **Processor temperature** needs [MSI Afterburner](https://www.msi.com/Landing/afterburner/graphics-cards) to be running. It is free and works with any brand of graphics card. Without it you still get the time, the weather, processor use, memory, and the temperature of NVIDIA cards.
 
-**To remove it:** run `.venv\Scripts\python tools\setup.py --remove`, then delete the folder.
+**With Python instead:** get [Python 3.10 or newer](https://www.python.org/downloads/), download the code (green **Code** button > **Download ZIP**), unzip it where you want to keep it, and open `install.bat`. To remove it, run `.venv\Scripts\python tools\setup.py --remove` and delete the folder. Moving from this to the installer? Remove it first, then copy `settings.json` and the `gifs` and `pictures` folders to `%LOCALAPPDATA%\TRX Screen`.
 
 ## About GIFs
 
@@ -67,7 +71,7 @@ These screens are slow. The 3.5" TURZX takes about 155 KB a second, and one full
 
 ## Make your own theme
 
-Add a file to the `themes` folder, for example `themes/hello.py`, and start the app again. It shows up in the window by itself.
+Add a file to the `themes` folder, for example `hello.py`, and start the app again. With the installer, that folder is `%LOCALAPPDATA%\TRX Screen\themes`; paste this into the address bar of a folder window. It shows up in the window by itself.
 
 ```python
 from PIL import Image, ImageDraw
@@ -96,9 +100,9 @@ class Theme:
 
 - For a screen on its side, add `draw_wide(self, scene)` that returns a 480 × 320 picture. Without it, your upright page is shown smaller in the middle.
 - [`trx/scene.py`](trx/scene.py) lists everything a theme can show.
-- `python tools/pictures.py hello` draws it to `hello.png`, no screen needed. The window also shows it live without a screen.
+- The window shows it live, even without a screen. With the code and Python, `python tools/pictures.py hello` also draws it to `hello.png`.
 - Keep moving things small. A 100 × 100 area can change about 6 times a second.
-- If a theme has a mistake, the app shows the first theme instead and writes the reason in `log.txt`.
+- If a theme has a mistake, the app shows the first theme instead and writes the reason in `log.txt`, next to the `themes` folder.
 
 New themes are welcome as pull requests. Please draw everything yourself or use material you are allowed to share.
 
@@ -127,7 +131,7 @@ New themes are welcome as pull requests. Please draw everything yourself or use 
 
 `app.py` runs everything and serves the window on your own PC only (`127.0.0.1`). It reads your sensors once a second, asks the theme for a picture, and `trx/lcd.py` sends the parts that changed. [`trx/screens.py`](trx/screens.py) holds the other kinds of screens and says how to add one. The only thing that goes online is the weather: your city name when you search for it, and its position to [Open-Meteo](https://open-meteo.com/) every 20 minutes. No city, no connection.
 
-Run the tests with `python -m unittest discover tests`. No screen needed.
+Run the tests with `python -m unittest discover tests`. No screen needed. `python tools/build.py` makes the installer.
 
 ## Thanks and licence
 

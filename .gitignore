@@ -10,3 +10,5 @@ pictures/
 __pycache__/
 *.pyc
 .venv/
+
+build/

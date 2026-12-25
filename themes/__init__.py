@@ -1,12 +1,14 @@
 """Every .py file in this folder is a theme. See "Make your own theme" in the README."""
 import importlib
-import logging
 import os
+import traceback
 
 from PIL import Image
 
+from trx import places
 from trx.draw import H, W
 
+problems = {}  # {file name: what is wrong with it}, for log.txt
 ORDER = ["tubes", "dashboard", "flip", "campfire", "aquarium", "terminal", "gif", "mine"]
 
 
@@ -35,13 +37,14 @@ def picture(theme, scene):
 
 def load_all():
     """{file name: Theme class}, ours first, then anything else found in the folder."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    names = sorted(f[:-3] for f in os.listdir(here) if f.endswith(".py") and not f.startswith("_"))
+    if places.THEMES not in __path__:
+        __path__.append(places.THEMES)  # where the installed version keeps the ones you add
+    names = sorted({f[:-3] for folder in __path__ if os.path.isdir(folder) for f in os.listdir(folder) if f.endswith(".py") and not f.startswith("_")})
     names.sort(key=lambda n: ORDER.index(n) if n in ORDER else len(ORDER))
     found = {}
     for name in names:
         try:
             found[name] = importlib.import_module("themes." + name).Theme
         except Exception:  # one broken theme must not stop the others
-            logging.exception("theme %s could not be loaded", name)
+            problems[name] = traceback.format_exc()
     return found
