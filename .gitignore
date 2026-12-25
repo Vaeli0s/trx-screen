@@ -5,6 +5,7 @@ log.txt*
 *.lnk
 gifs/*
 !gifs/planet.gif
+pictures/
 
 __pycache__/
 *.pyc

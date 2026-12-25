@@ -177,7 +177,7 @@ def pixel_text(grid, x, y, s, colour, table=SMALL, scale=1, align="left"):
 def pixel_stats(grid, y, scene, label, colours):
     """Processor, graphics and memory next to each other on one line, for wide pages."""
     for x, name, part in ((6, "CPU", "cpu"), (47, "GPU", "gpu"), (86, "RAM", None)):
-        value = number(getattr(scene, part)) if part else str(round(100 * scene.ram))
+        value = scene.degrees(getattr(scene, part)) if part else str(round(100 * scene.ram))
         pixel_text(grid, x, y + 2, name, label)
         x += 13
         pixel_text(grid, x, y, value + ("°" if part else ""), colours[getattr(scene, part + "_zone") if part else 0], LARGE)

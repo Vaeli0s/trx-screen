@@ -1,14 +1,19 @@
 """A fish tank. Fish swim faster when the processor works, bubbles rise from the sunken chip, and memory is the water level."""
 import numpy as np
 
-from trx.draw import LARGE, enlarge, number, pixel_stats, pixel_text, sprite, stamp
+from trx.draw import LARGE, enlarge, pixel_stats, pixel_text, sprite, stamp
 from trx.scene import is_wide
 
-WALL, WALL_LINE, INK = (255, 236, 214), (246, 214, 184), (72, 52, 68)
-WATER = [(92, 208, 212), (70, 190, 204), (52, 168, 194), (40, 144, 180), (32, 120, 162)]
+INK = (72, 52, 68)
+# wall and its stripes, the clock and the date on it, and the water from top to bottom
+ROOMS = {
+    "peach": ((255, 236, 214), (246, 214, 184), INK, (150, 112, 112), [(92, 208, 212), (70, 190, 204), (52, 168, 194), (40, 144, 180), (32, 120, 162)]),
+    "mint": ((220, 242, 228), (190, 224, 206), (38, 72, 66), (84, 124, 114), [(120, 214, 206), (92, 194, 196), (66, 168, 184), (48, 140, 168), (38, 114, 150)]),
+    "lilac": ((236, 228, 250), (214, 202, 236), (66, 52, 98), (120, 106, 150), [(132, 190, 236), (106, 166, 226), (84, 142, 212), (68, 118, 192), (56, 96, 168)]),
+    "night": ((34, 38, 66), (46, 50, 82), (240, 232, 214), (156, 158, 196), [(48, 118, 160), (38, 98, 146), (30, 80, 130), (24, 64, 112), (20, 50, 94)])}
 SURFACE, SAND, SAND_DARK, SAND_LIGHT = (206, 246, 240), (244, 212, 150), (222, 182, 118), (252, 230, 180)
 WARM, HOT = (206, 104, 12), (208, 40, 44)
-PALE_INK, SAND_INK = (150, 112, 112), (150, 104, 60)
+SAND_INK = (150, 104, 60)
 # where everything goes: grid size, first row of the sand, water level when all memory is free and how far it can drop,
 # weeds (left, height, phase), rock, chip, and where the bubbles start
 UPRIGHT = dict(w=80, h=120, sand=98, full=31, drop=22, weeds=((5, 19, 0), (10, 12, 2), (73, 22, 1), (68, 11, 3)), rock=54, chip=23)
@@ -52,9 +57,11 @@ ROCK = sprite(["...rrr....", "..rRRRrr..", ".rRRRRRRr.", "rRRRRrRRRr", "rRRRRRRR
 
 class Theme:
     name = "Aquarium"
+    colours = {k: (k.capitalize(), v[0]) for k, v in ROOMS.items()}
 
     def __init__(self, settings):
         self.r = np.random.default_rng(3)
+        self.room = ROOMS[settings.get("colour") or "peach"]
         self.at = WIDE if is_wide(settings) else UPRIGHT
         self.w, self.sand = self.at["w"], self.at["sand"]
         self.fish = [[float(self.r.random() * (self.w - 10)), k, 1 if i % 2 else -1, float(self.r.random() * 6), .7 + .5 * float(self.r.random())] for i, k in enumerate((0, 1, 2, 3, 4))]
@@ -65,21 +72,22 @@ class Theme:
 
     def draw(self, scene):
         at, SAND_Y = self.at, self.sand
+        WALL, WALL_LINE, CLOCK_INK, PALE_INK, WATER = self.room
         g = np.empty((at["h"], self.w, 3), np.uint8)
         g[:] = WALL
         g[:, ::8] = WALL_LINE
         now, w, t = scene.now, scene.weather, scene.t
         date, month = now.strftime("%a ").upper() + str(now.day), now.strftime(" %b").upper()
         if scene.wide:
-            pixel_text(g, 6, 4, now.strftime("%H:%M"), INK, LARGE, 2)
+            pixel_text(g, 6, 4, scene.clock(), CLOCK_INK, LARGE, 2)
             pixel_text(g, 114, 5, date + month, PALE_INK, align="right")
             if w:
-                pixel_text(g, 114, 13, "%d°" % round(w["temp"]), PALE_INK, align="right")
+                pixel_text(g, 114, 13, scene.degrees(w["temp"]) + "°", PALE_INK, align="right")
         else:
-            pixel_text(g, 40, 5, now.strftime("%H:%M"), INK, LARGE, 2, "centre")
+            pixel_text(g, 40, 5, scene.clock(), CLOCK_INK, LARGE, 2, "centre")
             if w:
                 pixel_text(g, 15, 22, date, PALE_INK)
-                pixel_text(g, 65, 22, "%d°" % round(w["temp"]), PALE_INK, align="right")
+                pixel_text(g, 65, 22, scene.degrees(w["temp"]) + "°", PALE_INK, align="right")
             else:
                 pixel_text(g, 40, 22, date + month, PALE_INK, align="centre")
         # more free memory means more water: the level is what is left
@@ -110,7 +118,7 @@ class Theme:
         for cx, name, part in ((14, "CPU", "cpu"), (40, "GPU", "gpu")):
             v = getattr(scene, part)
             pixel_text(g, cx, 103, name, SAND_INK, align="centre")
-            pixel_text(g, cx + 1, 110, number(v) + "°", (INK, WARM, HOT)[getattr(scene, part + "_zone")], LARGE, align="centre")
+            pixel_text(g, cx + 1, 110, scene.degrees(v) + "°", (INK, WARM, HOT)[getattr(scene, part + "_zone")], LARGE, align="centre")
         pixel_text(g, 66, 103, "RAM", SAND_INK, align="centre")
         pixel_text(g, 64, 110, str(round(100 * scene.ram)), INK, LARGE, align="centre")
         pixel_text(g, 71, 112, "%", INK)

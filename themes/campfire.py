@@ -2,11 +2,15 @@
 import numpy as np
 from PIL import Image
 
-from trx.draw import LARGE, enlarge, number, pixel_stats, pixel_text, sprite, stamp
+from trx.draw import LARGE, enlarge, pixel_stats, pixel_text, sprite, stamp
 from trx.scene import is_wide
 
-SKY = [(17, 19, 46), (22, 24, 56), (30, 30, 68), (42, 38, 80), (58, 46, 90), (80, 56, 96)]
-FAR, NEAR, TREE, TREE_LIT = (38, 36, 74), (26, 28, 58), (15, 24, 40), (24, 40, 48)
+# sky from top to bottom, far and near mountains, trees and their lit branches, and a colour for the window
+SKIES = {
+    "night": ([(17, 19, 46), (22, 24, 56), (30, 30, 68), (42, 38, 80), (58, 46, 90), (80, 56, 96)], (38, 36, 74), (26, 28, 58), (15, 24, 40), (24, 40, 48), (58, 46, 110)),
+    "dusk": ([(44, 26, 66), (76, 34, 82), (118, 46, 88), (168, 66, 84), (214, 100, 78), (240, 146, 88)], (104, 46, 84), (64, 32, 66), (34, 22, 44), (54, 32, 50), (214, 100, 78)),
+    "aurora": ([(8, 20, 40), (10, 34, 54), (14, 58, 70), (22, 88, 84), (40, 116, 92), (26, 72, 80)], (18, 48, 66), (12, 32, 50), (8, 22, 34), (16, 40, 44), (40, 132, 104)),
+    "winter": ([(20, 32, 62), (30, 46, 82), (44, 64, 104), (64, 86, 126), (92, 112, 148), (128, 144, 172)], (96, 112, 146), (62, 78, 112), (34, 52, 70), (196, 212, 226), (128, 154, 196))}
 GROUND, GROUND_LIT, GROUND_HOT, SOIL = (30, 34, 40), (66, 52, 42), (104, 72, 44), (15, 17, 28)
 CREAM, MUTED, WARM, HOT = (250, 238, 214), (148, 146, 184), (255, 190, 84), (255, 112, 84)
 FLAME = np.array([(0, 0, 0), (92, 26, 24), (150, 40, 22), (206, 64, 22), (240, 104, 28), (252, 156, 44), (255, 208, 92), (255, 244, 196)], np.uint8)
@@ -57,9 +61,11 @@ LOGS = sprite([
 
 class Theme:
     name = "Campfire"
+    colours = {k: (k.capitalize(), v[5]) for k, v in SKIES.items()}
 
     def __init__(self, settings):
         self.r = np.random.default_rng(7)
+        self.sky = SKIES[settings.get("colour") or "night"]
         self.at = at = WIDE if is_wide(settings) else UPRIGHT
         self.fx, self.fire_y, self.w = at["fx"], at["base"], at["w"]
         rough = self.r.random((16, 16)).astype(np.float32)
@@ -77,6 +83,7 @@ class Theme:
 
     def make_base(self):
         at, w, ground, soil = self.at, self.w, self.at["ground"], self.at["soil"]
+        SKY, FAR, NEAR, TREE, TREE_LIT, _ = self.sky
         g = np.zeros((at["h"], w, 3), np.uint8)
         for y in range(ground):  # sky in bands, with a chequered step between them
             k = y / ground * (len(SKY) - 1)
@@ -142,17 +149,17 @@ class Theme:
         if w and w["icon"] in ("rain", "snow", "storm"):
             self.fall(g, scene, w["icon"] == "snow")
         x, y, align = (7, 6, "left") if scene.wide else (40, 7, "centre")
-        pixel_text(g, x, y, now.strftime("%H:%M"), CREAM, LARGE, 2, align)
+        pixel_text(g, x, y, scene.clock(), CREAM, LARGE, 2, align)
         pixel_text(g, x, y + 19, now.strftime("%a ").upper() + str(now.day) + now.strftime(" %b").upper(), MUTED, align=align)
         if w:
-            pixel_text(g, x, y + 27, "%d°" % round(w["temp"]) + (" " + w["icon"].split("-")[0].upper() if covered else ""), MUTED, align=align)
+            pixel_text(g, x, y + 27, scene.degrees(w["temp"]) + "°" + (" " + w["icon"].split("-")[0].upper() if covered else ""), MUTED, align=align)
         if scene.wide:
             pixel_stats(g, 70, scene, MUTED, (CREAM, WARM, HOT))
             return enlarge(g)
         for x, name, part in ((14, "CPU", "cpu"), (40, "GPU", "gpu")):
             v = getattr(scene, part)
             pixel_text(g, x, 104, name, MUTED, align="centre")
-            pixel_text(g, x + 1, 111, number(v) + "°", (CREAM, WARM, HOT)[getattr(scene, part + "_zone")], LARGE, align="centre")
+            pixel_text(g, x + 1, 111, scene.degrees(v) + "°", (CREAM, WARM, HOT)[getattr(scene, part + "_zone")], LARGE, align="centre")
         pixel_text(g, 66, 104, "RAM", MUTED, align="centre")
         pixel_text(g, 64, 111, str(round(100 * scene.ram)), CREAM, LARGE, align="centre")
         pixel_text(g, 71, 113, "%", CREAM)

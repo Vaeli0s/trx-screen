@@ -3,18 +3,22 @@ from collections import deque
 
 from PIL import Image, ImageDraw
 
-from trx.draw import H, W, number, shorten, text, width
+from trx.draw import H, W, shorten, text, width
 
-BLACK, AMBER, DIM, FAINT, HOT = (18, 11, 3), (255, 176, 40), (164, 104, 18), (66, 42, 10), (255, 92, 60)
+HOT = (255, 92, 60)
+GLOW = {"amber": ((255, 176, 40), (164, 104, 18), (66, 42, 10), (18, 11, 3)), "green": ((92, 240, 128), (44, 144, 74), (18, 58, 32), (4, 15, 8)),
+        "ice": ((130, 214, 255), (62, 126, 166), (24, 50, 68), (5, 12, 18)), "paper": ((238, 234, 224), (150, 146, 138), (60, 58, 54), (17, 16, 15))}
 COLUMNS, EVERY = 56, 2.0  # one column every 2 seconds, so the graph covers almost 2 minutes
 LOW, HIGH = 30, 100
 
 
 class Theme:
     name = "Terminal"
+    colours = {k: (k.capitalize(), v[0]) for k, v in GLOW.items()}
 
     def __init__(self, settings):
         self.hot = settings["hot_at"]
+        self.glow = GLOW[settings.get("colour") or "amber"]
         self.history = {"cpu": deque(maxlen=COLUMNS), "gpu": deque(maxlen=COLUMNS)}
         self.clock = 0.0
 
@@ -27,11 +31,12 @@ class Theme:
             self.clock = EVERY
             for part, line in self.history.items():
                 line.append(getattr(scene, part))
+        AMBER, DIM, FAINT, BLACK = self.glow
         im = Image.new("RGB", (H, W) if scene.wide else (W, H), BLACK)
         right = im.width - 16
         d = ImageDraw.Draw(im)
         now = scene.now
-        text(d, (16, 38), now.strftime("%H:%M:%S"), "mono", 30, AMBER)
+        text(d, (16, 38), scene.clock() + now.strftime(":%S"), "mono", 30, AMBER)
         text(d, (right, 38), now.strftime("%d %b").lower(), "mono", 17, DIM, "rs")
         if scene.wide:
             self.block(d, (16, 232), 56, 96, "cpu", "processor", scene)
@@ -49,7 +54,7 @@ class Theme:
         line = "> "
         if scene.weather:
             sky = {"partly": "some cloud", "partly-night": "some cloud", "moon": "clear", "sun": "sunny"}
-            line += "%s %d°, %s" % (shorten(scene.settings["city"].lower(), "mono", 17, 130), round(scene.weather["temp"]), sky.get(scene.weather["icon"], scene.weather["icon"]))
+            line += "%s %s°, %s" % (shorten(scene.settings["city"].lower(), "mono", 17, 130), scene.degrees(scene.weather["temp"]), sky.get(scene.weather["icon"], scene.weather["icon"]))
         line, y = shorten(line, "mono", 17, right - 36), im.height - (20 if scene.wide else 24)
         text(d, (16, y), line, "mono", 17, DIM)
         if not scene.animate or scene.t % 1.1 < .6:
@@ -61,11 +66,12 @@ class Theme:
 
     def block(self, d, sides, y, tallest, part, title, scene):
         left, right = sides
+        AMBER, DIM, _, _ = self.glow
         temp, use, zone = getattr(scene, part), getattr(scene, part + "_use"), getattr(scene, part + "_zone")
         colour = HOT if zone == 2 else AMBER
         text(d, (left, y + 20), title, "mono", 17, AMBER)
         text(d, (left, y + 42), "no load" if use is None else "%d%% load" % round(use), "mono", 17, DIM)
-        text(d, (right, y + 42), number(temp) + "°", "mono", 48, colour, "rs")
+        text(d, (right, y + 42), scene.degrees(temp) + "°", "mono", 48, colour, "rs")
         top, bottom, columns = y + 58, y + 58 + tallest, min(COLUMNS, (right - left - 8) // 5)
         x0 = right - columns * 5 - 8
         d.line((x0, bottom + 2, right, bottom + 2), fill=DIM)

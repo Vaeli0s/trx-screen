@@ -7,7 +7,18 @@ from PIL import Image
 
 from trx.draw import H, W
 
-ORDER = ["tubes", "dashboard", "flip", "campfire", "aquarium", "terminal", "gif"]
+ORDER = ["tubes", "dashboard", "flip", "campfire", "aquarium", "terminal", "gif", "mine"]
+
+
+def colour_of(name, theme, settings):
+    """The colour chosen for this theme, or its first one. None when the theme has no choice."""
+    choices = getattr(theme, "colours", {})
+    chosen = settings.get("colours", {}).get(name)
+    return chosen if chosen in choices else next(iter(choices), None)
+
+
+def make(name, theme, settings):
+    return theme(dict(settings, colour=colour_of(name, theme, settings)))
 
 
 def picture(theme, scene):

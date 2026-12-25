@@ -15,6 +15,10 @@ def heat_zone(temp, hot_at, before=COOL):
     return zone
 
 
+def fahrenheit(temp):
+    return temp * 9 / 5 + 32
+
+
 def is_wide(settings):
     """True when the screen lies on its side: pages are then 480 x 320 instead of 320 x 480."""
     return settings.get("turn", 0) in (90, 270)
@@ -31,6 +35,10 @@ class Scene:
     weather  {"temp": 5.1, "icon": "rain"} or None; the icon names are in draw.weather_icon
     soft     the same readings, but gliding from one value to the next: scene.soft("cpu")
     wide     True when the screen lies on its side
+
+    Ready to write, the way people chose in the window:
+    clock()        "14:05" or "2:05"
+    degrees(temp)  "64", or "147" in Fahrenheit, or "--" when there is no reading
     """
 
     def __init__(self, settings):
@@ -50,6 +58,13 @@ class Scene:
     @property
     def wide(self):
         return is_wide(self.settings)
+
+    def clock(self):
+        hour = self.now.hour
+        return ("%d:%02d" % (hour % 12 or 12, self.now.minute)) if self.settings.get("clock") == "12" else "%02d:%02d" % (hour, self.now.minute)
+
+    def degrees(self, temp):
+        return "--" if temp is None else str(round(fahrenheit(temp) if self.settings.get("unit") == "f" else temp))
 
     def step(self, now, dt, animate):
         self.now, self.animate = now, animate

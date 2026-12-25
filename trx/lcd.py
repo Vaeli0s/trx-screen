@@ -1,4 +1,4 @@
-"""Talks to the 3.5" TURZX / Turing USB screen (USB ID 1A86:5722).
+"""Talks to the 3.5" TURZX / Turing USB screen (USB ID 1A86:5722). The others are in screens.py.
 
 Every command is six bytes: x, y, x2, y2 packed as four 10-bit numbers, then the
 command number. A picture command is followed by its pixels in RGB565.
@@ -11,6 +11,7 @@ from collections import deque
 
 import numpy as np
 import serial
+from PIL import Image
 from serial.tools import list_ports
 
 W, H = 320, 480
@@ -29,11 +30,9 @@ class ScreenFrozen(Exception):
     """Windows sees the screen, but the screen does not answer. Only a restart of its USB power helps."""
 
 
-def find_port():
-    for p in list_ports.comports():
-        if p.vid == 0x1A86 and p.pid == 0x5722:
-            return p.device
-    return None
+def first(test):
+    """The name of the first USB port that fits, or None."""
+    return next((p.device for p in list_ports.comports() if test(p)), None)
 
 
 def to_rgb565(img):
@@ -48,6 +47,8 @@ def changed_boxes(old, new, tile=8):
     crashed and restarted itself every few seconds.
     """
     diff = old != new
+    if diff.ndim == 3:
+        diff = diff.any(axis=2)
     rows, cols = diff.shape[0] // tile, diff.shape[1] // tile
     grid = diff.reshape(rows, tile, cols, tile).any(axis=(1, 3))
     boxes, above = [], {}
@@ -66,6 +67,11 @@ def changed_boxes(old, new, tile=8):
 
 
 class Screen:
+    name = 'TURZX / Turing 3.5"'
+    size = W, H
+    speed = 120 * 1024  # bytes a second we allow ourselves; it can take about 155
+    ask = None  # a function that asks the screen for its size
+
     def __init__(self):
         self.port = None
         self.shown = None
@@ -77,8 +83,11 @@ class Screen:
         return self.port is not None
 
     @staticmethod
-    def _connect():
-        name = find_port()
+    def find():
+        return first(lambda p: (p.vid, p.pid) == (0x1A86, 0x5722) and p.serial_number != "2017-2-25")
+
+    def _connect(self):
+        name = self.find()
         if not name:
             raise ScreenMissing
         try:
@@ -100,7 +109,7 @@ class Screen:
         """
         port = self._connect()
         try:
-            for _ in range(0, W * H * 2 + 6000, 600):
+            for _ in range(0, self.size[0] * self.size[1] * 2 + 6000, 600):
                 port.write(bytes([CMD_RESET]) * 600)
         except serial.SerialException:
             pass  # it went away to restart, which is what we want
@@ -123,10 +132,13 @@ class Screen:
         time.sleep(0.5)
         self.shown, self.opened_at = None, time.monotonic()
         self.recent.clear()
+        if self.ask:
+            self.size = self.ask(self.port)
+        w, h = self.size
         self._command(CMD_SCREEN_ON)
-        # always upright, 320 wide, 480 high; show() turns the picture itself
+        # always upright; show() turns the picture itself
         self.port.write(self._pack(0, 0, 0, 0, CMD_ORIENTATION)
-                        + bytes((100, W >> 8, W & 255, H >> 8, H & 255)) + bytes(5))
+                        + bytes((100, w >> 8, w & 255, h >> 8, h & 255)) + bytes(5))
 
     def explain(self):
         return "after %.0f s, last boxes %s" % (time.monotonic() - self.opened_at, list(self.recent))
@@ -162,20 +174,40 @@ class Screen:
         A whole new page takes almost 2 seconds. With reveal, it opens from the middle
         outwards instead of being painted from top to bottom, at no extra cost.
         """
-        new = np.ascontiguousarray(np.rot90(to_rgb565(img), -(turn // 90)))
-        if reveal or self.shown is None:
-            boxes = [(x, y, x + 15, y + 15) for y in range(0, H, 16) for x in range(0, W, 16)]
-            boxes.sort(key=lambda b: (b[0] + 8 - W / 2) ** 2 + (b[1] + 8 - H / 2) ** 2)
-        else:
-            boxes = changed_boxes(self.shown, new)
+        new = np.ascontiguousarray(np.rot90(self.pixels(self.fit(img, turn)), -(turn // 90)))
+        whole = reveal or self.shown is None
         sent = 0
-        for x0, y0, x1, y1 in boxes:
-            pixels = new[y0:y1 + 1, x0:x1 + 1].tobytes()
-            self.recent.append((x0, y0, x1, y1))
-            # the command goes out on its own, then its pixels: the maker's way, do not join them
-            self.port.write(self._pack(x0, y0, x1, y1, CMD_PICTURE))
-            for i in range(0, len(pixels), W * 8):
-                self.port.write(pixels[i:i + W * 8])
-            sent += len(pixels) + 6
+        for box in self.first_boxes() if whole else self.boxes(self.shown, new):
+            self.recent.append(box)
+            sent += self.send(new, *box)
         self.shown = new.copy()
         return sent
+
+    # --- what differs from one kind of screen to the next ----------------------------------
+
+    pixels = staticmethod(to_rgb565)
+    boxes = staticmethod(changed_boxes)
+
+    def first_boxes(self):
+        w, h = self.size
+        boxes = [(x, y, min(x + 15, w - 1), y + 15) for y in range(0, h, 16) for x in range(0, w, 16)]
+        return sorted(boxes, key=lambda b: (b[0] + 8 - w / 2) ** 2 + (b[1] + 8 - h / 2) ** 2)
+
+    def send(self, new, x0, y0, x1, y1):
+        """Send one box of the picture. Returns the number of bytes."""
+        pixels, line = new[y0:y1 + 1, x0:x1 + 1].tobytes(), self.size[0] * 8
+        # the command goes out on its own, then its pixels: the maker's way, do not join them
+        self.port.write(self._pack(x0, y0, x1, y1, CMD_PICTURE))
+        for i in range(0, len(pixels), line):
+            self.port.write(pixels[i:i + line])
+        return len(pixels) + 6
+
+    def fit(self, img, turn):
+        """Themes draw 320 x 480. A larger screen gets the page enlarged, with its edges drawn out."""
+        w, h = self.size if turn % 180 == 0 else self.size[::-1]
+        if img.size == (w, h):
+            return img
+        k = min(w / img.width, h / img.height)
+        page = np.asarray(img.convert("RGB").resize((round(img.width * k), round(img.height * k)), Image.LANCZOS))
+        left, top = (w - page.shape[1]) // 2, (h - page.shape[0]) // 2
+        return Image.fromarray(np.pad(page, ((top, h - page.shape[0] - top), (left, w - page.shape[1] - left), (0, 0)), "edge"))

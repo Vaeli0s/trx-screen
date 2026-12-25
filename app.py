@@ -3,6 +3,7 @@
 Start it with "TRX Screen" (the shortcut). Starting it again only opens the window.
 The window is a page on this PC only (127.0.0.1); other devices cannot reach it.
 """
+import copy
 import datetime as dt
 import io
 import json
@@ -19,13 +20,14 @@ import time
 import urllib.parse
 import urllib.request
 import webbrowser
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import serial
 from PIL import Image, ImageDraw
 
 import themes
-from trx import gifs, lcd, weather
+from trx import gifs, lcd, pages, screens, weather
 from trx.draw import H, W, text
 from trx.scene import Scene, heat_zone, is_wide
 from trx.sensors import Sensors
@@ -37,12 +39,11 @@ PORT = 47635
 URL = "http://127.0.0.1:%d/" % PORT
 SETTINGS_FILE = os.path.join(HERE, "settings.json")
 DEFAULTS = {"theme": "tubes", "animations": True, "brightness": 80, "hot_at": 85, "turn": 0,
-            "cool_colour": "sky", "gif": "planet.gif", "gif_size": "balanced", "gif_stats": True,
-            "city": "", "lat": None, "lon": None}
-CHOICES = {"cool_colour": ("sky", "mint", "lilac", "silver"), "gif_size": ("smooth", "balanced", "large")}
-LOOK = ("theme", "cool_colour", "hot_at", "gif", "gif_size", "gif_stats", "turn")  # a change here starts the theme again
-MAX_GIF = 40 * 1024 * 1024
-EASY = 120 * 1024  # bytes a second; the screen can take about 155
+            "unit": "c", "clock": "24", "colours": {}, "gif": "planet.gif", "gif_size": "balanced", "gif_stats": True,
+            "night": False, "night_from": 22, "night_to": 7, "night_brightness": 20, "screen": "auto",
+            "city": "", "lat": None, "lon": None, "pages": pages.start()}
+CHOICES = {"unit": ("c", "f"), "clock": ("24", "12"), "gif_size": ("smooth", "balanced", "large"), "screen": ("auto", *screens.MODELS)}
+MAX_FILE = 40 * 1024 * 1024
 THEMES = themes.load_all()
 
 
@@ -58,22 +59,38 @@ def clean(new, old):
     for key, values in CHOICES.items():
         if new.get(key) in values:
             out[key] = new[key]
-    for key, low, high in (("brightness", 10, 100), ("hot_at", 60, 95)):
+    for key, low, high in (("brightness", 10, 100), ("hot_at", 60, 95), ("night_from", 0, 23), ("night_to", 0, 23), ("night_brightness", 0, 100)):
         if is_number(new.get(key)):
             out[key] = int(max(low, min(high, new[key])))
     if is_number(new.get("turn")) and new["turn"] in (0, 90, 180, 270):
         out["turn"] = int(new["turn"])
     elif new.get("upside_down") is True:  # settings saved by the first version
         out["turn"] = 180
-    for key in ("animations", "gif_stats"):
+    for key in ("animations", "gif_stats", "night"):
         if isinstance(new.get(key), bool):
             out[key] = new[key]
+    wanted = new["colours"] if isinstance(new.get("colours"), dict) else {"tubes": new.get("cool_colour")}  # the first versions had one
+    out["colours"] = {**old["colours"], **{k: v for k, v in wanted.items() if k in THEMES and isinstance(v, str) and v in getattr(THEMES[k], "colours", {})}}
+    if "pages" in new:
+        out["pages"] = pages.clean(new["pages"], old["pages"], pages.listing())
     if isinstance(new.get("gif"), str) and new["gif"] in gifs.listing(GIFS):
         out["gif"] = new["gif"]
     if (isinstance(new.get("city"), str) and new["city"].strip() and is_number(new.get("lat")) and is_number(new.get("lon"))
             and abs(new["lat"]) <= 90 and abs(new["lon"]) <= 180):
         out.update(city=new["city"].strip()[:60], lat=float(new["lat"]), lon=float(new["lon"]))
     return out
+
+
+def look(name, s):
+    """Everything a theme is started with. When this changes, the theme starts again."""
+    gif = (s["gif"], s["gif_size"], s["gif_stats"]) if name == "gif" else ()
+    return name, themes.colour_of(name, THEMES[name], s), s["hot_at"], s["unit"], s["clock"], s["turn"], *gif
+
+
+def brightness_now(s, hour):
+    start, end = s["night_from"], s["night_to"]
+    night = start <= hour < end if start < end else hour >= start or hour < end  # most nights pass midnight
+    return s["night_brightness"] if s["night"] and night and start != end else s["brightness"]
 
 
 class App:
@@ -91,6 +108,9 @@ class App:
         self.afterburner = False
         self.speed = 0.0  # pictures a second, measured
         self.previews, self.preview_lock = {}, threading.Lock()
+        self.scene, self.screen = Scene(self.settings), None
+        self.scene.now = dt.datetime.now()
+        self.editor, self.editor_lock = THEMES["mine"](self.settings) if "mine" in THEMES else None, threading.Lock()
         self.lost = []  # when the screen dropped out lately
         self.calm = False  # animations paused by the app, because the screen kept dropping out
 
@@ -110,11 +130,14 @@ class App:
                 json.dump(self.settings, f, ensure_ascii=False, indent=2)
             os.replace(tmp, SETTINGS_FILE)
             moved = (before["lat"], before["lon"]) != (self.settings["lat"], self.settings["lon"])
+            other_screen = before["screen"] != self.settings["screen"]
         if new.get("animations") is True:  # the switch was turned on by hand: try again
             self.calm, self.lost = False, []
         if moved:
             self.weather = None
             self.weather_wake.set()
+        if other_screen:
+            self.restart()
         self.wake.set()
 
     def rotate(self):
@@ -155,14 +178,14 @@ class App:
 
     def draw(self, scene, s):
         """The next picture. A theme with a mistake in it gives way to the first theme."""
-        look = [s[k] for k in LOOK]
-        fresh = look != getattr(self, "look", None)
+        now = look(s["theme"], s)
+        fresh = now != getattr(self, "look", None)
         if fresh:
-            self.look, self.broken = look, None
+            self.look, self.broken = now, None
             scene.settings = s
         try:
             if fresh:
-                self.theme = THEMES[s["theme"]](s)
+                self.theme = themes.make(s["theme"], THEMES[s["theme"]], s)
             return themes.picture(self.theme, scene), fresh
         except Exception:
             logging.exception("theme %s stopped working", s["theme"])
@@ -170,7 +193,7 @@ class App:
             return themes.picture(self.theme, scene), True
 
     def screen_loop(self):
-        sensors, screen, scene, calm = Sensors(), lcd.Screen(), Scene(self.settings), {}
+        sensors, screen, scene, calm = Sensors(), screens.make(self.settings["screen"]), self.scene, {}
         shown_brightness, retry_at, next_read, last = None, 0.0, 0.0, time.monotonic()
         count, count_from = 0, last
         look_at, unplugged = 0.0, False
@@ -194,19 +217,21 @@ class App:
                     screen.close()
                     retry_at = 0.0
                 if self.lost and not screen.is_open and start - self.lost[-1] > 10 and start >= look_at:
-                    look_at, there = start + 3, lcd.find_port() is not None
+                    look_at, there = start + 3, screens.plugged_in(s["screen"])
                     if there and unplugged:  # plugged in again by hand: no need to wait any longer
                         self.lost, retry_at = [], 0.0
                     unplugged = not there
                 if not screen.is_open and time.monotonic() >= retry_at:
                     if self.status not in ("busy", "frozen"):
                         self.status = "starting"
+                    screen = screens.make(s["screen"])
                     screen.open()
-                    shown_brightness = None
+                    self.screen, shown_brightness = screen.name, None
                 if screen.is_open:
-                    if shown_brightness != s["brightness"]:
-                        screen.brightness(s["brightness"])
-                        shown_brightness = s["brightness"]
+                    bright = brightness_now(s, scene.now.hour)
+                    if shown_brightness != bright:
+                        screen.brightness(bright)
+                        shown_brightness = bright
                     sent = screen.show(self.frame, s["turn"], reveal=fresh and moving)
                     self.status = "on"
             except lcd.ScreenBusy:
@@ -229,8 +254,8 @@ class App:
             if start - count_from >= 3:
                 self.speed, count, count_from = count / (start - count_from), 0, start
             if moving:
-                # never faster than EASY bytes a second, so the screen always gets a moment to breathe
-                rest = start + max(1 / max(.2, min(15, self.theme.fps(scene))), sent / EASY) - time.monotonic()
+                # never faster than its speed, so the screen always gets a moment to breathe
+                rest = start + max(1 / max(.2, min(15, self.theme.fps(scene))), sent / screen.speed) - time.monotonic()
             else:
                 rest = 1 - time.time() % 1
             if self.wake.wait(max(0.002, rest)):
@@ -253,17 +278,17 @@ class App:
     def preview(self, name):
         """A small example picture of a theme for the control window."""
         s = dict(self.settings, city=self.settings["city"] or "Paris")
-        key = (name, is_wide(s), *(s[k] for k in LOOK[1:-1]))
+        key = self.preview_key(name, s)
         with self.preview_lock:
             if key not in self.previews:
                 scene = Scene(s)
                 scene.cpu, scene.gpu, scene.cpu_use, scene.gpu_use = 62.0, 48.0, 34.0, 18.0
                 scene.ram_used, scene.ram_total, scene.weather = 14.0, 32.0, {"temp": 18, "icon": "partly"}
-                theme = THEMES[name](s)
+                theme = themes.make(name, THEMES[name], s)
                 loader = getattr(theme, "loader", None)
                 if loader:
                     loader.join(30)
-                for i in range(70):  # some themes need a moment to fill, so big steps first
+                for i in range(0 if name != "mine" else 65, 70):  # some themes need a moment to fill, so big steps first
                     scene.cpu, scene.gpu = 62 + 9 * math.sin(i * .5) * math.sin(i * .13), 48 + 4 * math.sin(i * .2)
                     scene.step(dt.datetime(2026, 1, 9, 10, 9, 12), 2 if i < 55 else 0.2, True)
                     im = themes.picture(theme, scene)
@@ -272,6 +297,19 @@ class App:
                 self.previews = {k: v for k, v in self.previews.items() if k[0] != name}
                 self.previews[key] = buf.getvalue()
             return self.previews[key]
+
+    @staticmethod
+    def preview_key(name, s):
+        return look(name, dict(s, turn=90 if is_wide(s) else 0)) + ((s["city"], json.dumps(s["pages"])) if name == "mine" else ())
+
+    def page_picture(self, new, turn):
+        """The page being put together in the window, before the slower screen has it. Also where its pieces are."""
+        s = dict(self.settings, pages=pages.clean(new, self.settings["pages"], pages.listing()))
+        s["turn"] = turn if turn in (0, 90, 180, 270) else s["turn"]
+        scene = copy.copy(self.scene)
+        scene.settings, scene.weather = s, self.weather
+        with self.editor_lock:
+            return self.editor.draw(scene), self.editor.boxes
 
     def add_gif(self, name, data):
         """Save a copy in the gifs folder. Returns its name, or None when it is not a picture we can play."""
@@ -299,18 +337,23 @@ class App:
                 "calm": self.calm, "dropping": len(self.lost) >= 3,
                 "weather": self.weather is not None, "weather_error": self.weather_error,
                 "note": getattr(self.theme, "note", "") if s["theme"] == "gif" else "", "gifs": gifs.listing(GIFS),
-                "speed": round(self.speed, 1)}
+                "speed": round(self.speed, 1), "screen": self.screen,
+                "pictures": {k: "%08x" % zlib.crc32(repr(self.preview_key(k, s)).encode()) for k in THEMES}}
 
 
 def make_handler(app, close, token):
     hosts = {"127.0.0.1:%d" % PORT, "localhost:%d" % PORT}
-    about = json.dumps({"themes": [{"id": k, "name": t.name, "options": getattr(t, "options", ())} for k, t in THEMES.items()]}).replace("<", "\\u003c")
+    about = json.dumps({
+        "themes": [{"id": k, "name": t.name, "options": getattr(t, "options", ()), "colours": [(c, *v) for c, v in getattr(t, "colours", {}).items()]} for k, t in THEMES.items()],
+        "screens": [(k, m.name) for k, m in screens.MODELS.items()],
+        "kinds": pages.KINDS, "readings": pages.READINGS, "looks": pages.LOOKS, "most": pages.MOST, "start": pages.START,
+    }).replace("<", "\\u003c")
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
 
-        def reply(self, body, kind="application/json", code=200):
+        def reply(self, body, kind="application/json", code=200, boxes=None):
             if not isinstance(body, bytes):
                 body = json.dumps(body, ensure_ascii=False).encode()
             try:
@@ -318,6 +361,8 @@ def make_handler(app, close, token):
                 self.send_header("Content-Type", kind)
                 self.send_header("Content-Length", str(len(body)))
                 self.send_header("Cache-Control", "no-store")
+                if boxes is not None:
+                    self.send_header("X-Boxes", json.dumps(boxes))
                 self.send_header("X-Frame-Options", "DENY")
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.end_headers()
@@ -351,6 +396,9 @@ def make_handler(app, close, token):
                     return self.reply(app.preview(theme), "image/png")
                 except Exception:  # a theme with a mistake simply has no picture
                     logging.exception("no preview for %s", theme)
+            if path.startswith("/picture/") and path[9:] in pages.listing():
+                with open(os.path.join(pages.PICTURES, path[9:]), "rb") as f:
+                    return self.reply(f.read(), "image/jpeg")
             if path == "/state":
                 return self.reply(app.state())
             self.reply({"error": "not found"}, code=404)
@@ -363,17 +411,20 @@ def make_handler(app, close, token):
                 size = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 size = -1
-            if self.path == "/gif":
-                if not 0 < size <= MAX_GIF:
+            if self.path in ("/gif", "/picture"):
+                if not 0 < size <= MAX_FILE:
                     self.close_connection = True
                     return self.reply({"error": "too large"}, code=413)
+                if self.path == "/picture":
+                    name = pages.add_picture(self.rfile.read(size))
+                    return self.reply({"name": name}) if name else self.reply({"error": "not a picture"}, code=415)
                 name = app.add_gif(urllib.parse.unquote(self.headers.get("X-Name") or "gif"), self.rfile.read(size))
                 if not name:
                     return self.reply({"error": "not a gif"}, code=415)
                 app.change({"gif": name, "theme": "gif"})
                 return self.reply(app.state())
             try:
-                if not 0 <= size <= 10_000:
+                if not 0 <= size <= 60_000:
                     raise ValueError
                 body = json.loads(self.rfile.read(size) or b"{}")
                 if not isinstance(body, dict):
@@ -384,6 +435,11 @@ def make_handler(app, close, token):
             if self.path == "/settings":
                 app.change(body)
                 return self.reply(app.state())
+            if self.path == "/page" and app.editor:
+                im, boxes = app.page_picture(body.get("pages"), body.get("turn"))
+                buf = io.BytesIO()
+                im.save(buf, "PNG", compress_level=1)
+                return self.reply(buf.getvalue(), "image/png", boxes=boxes)
             if self.path == "/city":
                 name = str(body.get("name", "")).strip()[:60]
                 try:
@@ -409,7 +465,7 @@ def open_window():
     for root in (os.environ.get("ProgramFiles(x86)", ""), os.environ.get("ProgramFiles", "")):
         edge = os.path.join(root, r"Microsoft\Edge\Application\msedge.exe")
         if os.path.exists(edge):
-            subprocess.Popen([edge, "--app=" + URL, "--window-size=960,800"])
+            subprocess.Popen([edge, "--app=" + URL, "--window-size=1020,860"])
             return
     webbrowser.open(URL)
 

@@ -1,5 +1,6 @@
 """Run with: python -m unittest discover tests      (no screen needed)"""
 import datetime as dt
+import io
 import os
 import sys
 import tempfile
@@ -12,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import app  # noqa: E402
 import themes  # noqa: E402
-from trx import gifs, lcd, tray  # noqa: E402
+from trx import gifs, lcd, pages, screens, tray  # noqa: E402
 from trx.tray import Tray  # noqa: E402
 from trx.scene import COOL, HOT, WARM, Scene, heat_zone  # noqa: E402
 
@@ -80,7 +81,7 @@ class DroppingOut(unittest.TestCase):
         a.settings = dict(SETTINGS, theme="terminal")
 
         class Failing:
-            is_open, tries = False, 0
+            is_open, tries, speed, name = False, 0, 1e9, "pretend"
 
             def open(self):
                 opened.append(clock[0])
@@ -99,7 +100,8 @@ class DroppingOut(unittest.TestCase):
             def explain(self):
                 return ""
 
-        clock, real = [1000.0], (app.time.monotonic, app.lcd.Screen, app.time.sleep, app.lcd.find_port)
+        clock, real = [1000.0], (app.time.monotonic, screens.make, app.time.sleep, screens.plugged_in)
+        pretend = Failing()
 
         class Wake:
             def wait(self, seconds):
@@ -110,12 +112,12 @@ class DroppingOut(unittest.TestCase):
             def clear(self):
                 pass
         a.wake = Wake()
-        app.time.monotonic, app.lcd.Screen, app.time.sleep, app.lcd.find_port = (lambda: clock[0]), Failing, (lambda s: None), (lambda: "COM9")
+        app.time.monotonic, screens.make, app.time.sleep, screens.plugged_in = (lambda: clock[0]), (lambda choice: pretend), (lambda s: None), (lambda choice: True)
         app.logging.disable()
         try:
             a.screen_loop()
         finally:
-            app.time.monotonic, app.lcd.Screen, app.time.sleep, app.lcd.find_port = real
+            app.time.monotonic, screens.make, app.time.sleep, screens.plugged_in = real
             app.logging.disable(app.logging.NOTSET)
         self.assertTrue(a.calm)
         self.assertLessEqual(len(opened), 8)  # in more than 16 minutes
@@ -124,14 +126,14 @@ class DroppingOut(unittest.TestCase):
 class Drawing(unittest.TestCase):
     def test_every_theme_in_every_state(self):
         found = themes.load_all()
-        self.assertGreaterEqual(len(found), 7)
+        self.assertGreaterEqual(len(found), 8)
         full = dict(cpu=71.4, gpu=100.0, cpu_use=100.0, gpu_use=0.0, ram_used=63.9, ram_total=64.0, weather={"temp": -12.4, "icon": "snow"})
         nothing = dict(cpu=None, gpu=None, cpu_use=None, gpu_use=None, ram_used=0.0, ram_total=0.0, weather=None)
         for name, theme in found.items():
             for state in (full, nothing):
-                for moving, turn in ((True, 0), (False, 0), (True, 90), (False, 270)):
+                for moving, turn, unit, clock in ((True, 0, "c", "24"), (False, 0, "f", "12"), (True, 90, "f", "12"), (False, 270, "c", "24")):
                     with self.subTest(theme=name, moving=moving, turn=turn, empty=state is nothing):
-                        settings = dict(SETTINGS, turn=turn)
+                        settings = dict(SETTINGS, turn=turn, unit=unit, clock=clock)
                         t, scene = theme(settings), Scene(settings)
                         for i in range(12):
                             for key, value in state.items():
@@ -140,6 +142,28 @@ class Drawing(unittest.TestCase):
                             im = themes.picture(t, scene)
                             self.assertEqual((im.size, im.mode), ((480, 320) if turn else (320, 480), "RGB"))
                             self.assertGreater(t.fps(scene), 0)
+
+    def test_every_colour(self):
+        scene = Scene(SETTINGS)
+        scene.step(dt.datetime(2026, 12, 31, 9, 5), 0.1, False)
+        for name, theme in themes.load_all().items():
+            looks = set()
+            for colour in getattr(theme, "colours", {}):
+                looks.add(themes.make(name, theme, dict(SETTINGS, colours={name: colour})).draw(scene).tobytes())
+            self.assertEqual(len(looks), len(getattr(theme, "colours", {})), name)
+
+    def test_your_page_with_every_piece(self):
+        pieces = [pages.piece(k, 160, 40 + 30 * i, 60, "#ffffff", look) for i, (k, look) in enumerate(
+            [(k, look) for k in pages.KINDS for look in (pages.LOOKS if k in pages.READINGS else ("number",))])]
+        for turn, way in ((0, "upright"), (90, "wide")):
+            for corner in ((0, 0), (999, 999)):
+                old = pages.start()
+                mine = pages.clean({way: {"pieces": [dict(p, x=corner[0], y=corner[1]) for p in pieces]}}, old, [])
+                s = dict(SETTINGS, turn=turn, pages=mine)
+                scene, theme = Scene(s), themes.load_all()["mine"](s)
+                scene.step(dt.datetime(2026, 12, 31, 9, 5), 0.1, True)
+                self.assertEqual(themes.picture(theme, scene).size, (480, 320) if turn else (320, 480))
+                self.assertEqual(len(theme.boxes), len(pieces))
 
     def test_a_theme_made_for_upright_only_still_fits(self):
         class Old:
@@ -159,10 +183,34 @@ class Drawing(unittest.TestCase):
 class Gifs(unittest.TestCase):
     def test_sample_plays(self):
         path = os.path.join(app.GIFS, "planet.gif")
-        sizes = [gifs.open_clip(path, (320, 348), want) for want in (10, 4, 0)]
-        self.assertEqual([c.size[0] for c in sizes], [144, 216, 288])
-        self.assertTrue(sizes[0].fps > sizes[1].fps > sizes[2].fps)
-        self.assertEqual(sizes[0].at(0).shape, sizes[0].at(999.9).shape)
+        clip = gifs.open_clip(path, (320, 348), 7)
+        self.assertEqual((clip.size, len(clip.frames)), ((320, 320), 72))  # large, and not one picture left out
+        self.assertGreater(clip.fps, 8)
+
+    def test_a_heavy_gif_keeps_an_even_step(self):
+        r = np.random.default_rng(5)
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "noise.gif")
+            noise = [Image.fromarray(r.integers(0, 255, (200, 200, 3), dtype=np.uint8)) for _ in range(14)]
+            noise[0].save(path, save_all=True, append_images=noise[1:], duration=50, loop=0)
+            small, large = gifs.open_clip(path, (320, 348), 12), gifs.open_clip(path, (320, 348), 3)
+        self.assertLess(small.size[0], large.size[0])
+        self.assertGreater(small.fps, large.fps)
+        for clip in (small, large):
+            self.assertLess(max(clip.waits[:-1]) - min(clip.waits[:-1]), .002)
+            self.assertLess(gifs._bytes(clip.frames, 1) * clip.fps, gifs.SPEED * 1.25)
+
+    def test_no_picture_is_skipped(self):
+        s = dict(SETTINGS, theme="gif")
+        theme, scene = themes.load_all()["gif"](s), Scene(s)
+        theme.loader.join(30)
+        seen = []
+        for wait in [.12] * 20 + [.4] * 10 + [.05] * 20:  # also when the screen is late
+            scene.step(dt.datetime(2026, 1, 1), wait, True)
+            theme.draw(scene)
+            seen.append(theme.at)
+        self.assertTrue(all((b - a) % 72 <= 1 for a, b in zip(seen, seen[1:])))
+        self.assertGreater(seen[-1], 30)
 
     def test_bad_files_are_refused(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -192,6 +240,44 @@ class TrayIcon(unittest.TestCase):
 
 
 class Settings(unittest.TestCase):
+    def test_the_first_colour_setting_is_kept(self):
+        self.assertEqual(app.clean({"cool_colour": "mint"}, app.DEFAULTS)["colours"], {"tubes": "mint"})
+        self.assertEqual(app.clean({"colours": {"flip": "mint", "tubes": "no", "x": "y", "gif": []}}, app.DEFAULTS)["colours"], {"flip": "mint"})
+
+    def test_dim_at_night(self):
+        s = dict(app.DEFAULTS, night=True, brightness=80, night_brightness=20)
+        self.assertEqual([app.brightness_now(s, h) for h in (21, 22, 0, 6, 7, 12)], [80, 20, 20, 20, 80, 80])
+        day = dict(s, night_from=9, night_to=17)
+        self.assertEqual([app.brightness_now(day, h) for h in (8, 9, 16, 17)], [80, 20, 20, 80])
+        self.assertEqual(app.brightness_now(dict(s, night_to=22), 22), 80)
+        self.assertEqual(app.brightness_now(dict(s, night=False), 23), 80)
+
+    def test_a_strange_page_is_made_safe(self):
+        bad = {"upright": {"back": "red", "picture": "../../secret.jpg", "font": 5, "pieces": [
+            None, {"kind": "virus", "x": 1, "y": 1, "size": 9}, {"kind": "time", "x": "1", "y": 1, "size": 9}, {"kind": "time", "x": float("nan"), "y": 1, "size": 9},
+            {"kind": "text", "x": -50, "y": 1e5, "size": 9e4, "colour": "#zzz", "look": "ring", "text": "a\n" * 99}]}, "wide": 7}
+        page = app.clean({"pages": bad}, app.DEFAULTS)["pages"]
+        self.assertEqual({k: page["upright"][k] for k in ("back", "picture", "font")}, {k: pages.START["upright"][k] for k in ("back", "picture", "font")})
+        self.assertEqual(page["upright"]["pieces"], [pages.piece("text", 0, 480, 170, pages.CREAM, "number", "a" * 40)])
+        self.assertEqual(page["wide"], pages.START["wide"])
+        many = {"upright": {"pieces": [pages.piece("time", 1, 1, 20, "#FFFFFF")] * 500}}
+        self.assertEqual(len(app.clean({"pages": many}, app.DEFAULTS)["pages"]["upright"]["pieces"]), pages.MOST)
+
+    def test_pictures(self):
+        with tempfile.TemporaryDirectory() as folder:
+            real, pages.PICTURES = pages.PICTURES, os.path.join(folder, "pictures")
+            try:
+                self.assertIsNone(pages.add_picture(b"<html>"))
+                self.assertEqual(pages.listing(), [])
+                good = io.BytesIO()
+                Image.new("RGBA", (3000, 1000), (9, 9, 9, 100)).save(good, "PNG")
+                name = pages.add_picture(good.getvalue())
+                self.assertEqual(pages.listing(), [name])
+                with Image.open(os.path.join(pages.PICTURES, name)) as im:
+                    self.assertEqual(im.size, (960, 320))
+            finally:
+                pages.PICTURES = real
+
     def test_bad_values_are_ignored(self):
         bad = {"theme": "nope", "gif": "../settings.json", "gif_size": [1], "hot_at": True, "brightness": "9",
                "animations": 1, "turn": 45, "lat": 999, "lon": 1, "city": "x", "other": 1}

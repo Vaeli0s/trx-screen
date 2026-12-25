@@ -3,10 +3,11 @@ import math
 
 from PIL import Image, ImageDraw
 
-from trx.draw import H, W, number, text, weather_icon
-from trx.scene import is_wide
+from trx.draw import H, W, mix, text, weather_icon
+from trx.scene import fahrenheit, is_wide
 
-GREEN, DEEP, CREAM, RIM = (22, 62, 52), (14, 44, 37), (246, 239, 221), (201, 192, 168)
+CREAM, RIM = (246, 239, 221), (201, 192, 168)
+ENAMEL = {"green": (22, 62, 52), "navy": (26, 44, 80), "burgundy": (92, 28, 38), "black": (34, 35, 38), "sky": (58, 104, 124)}
 INK, NEEDLE, RED = (30, 32, 30), (232, 92, 36), (206, 48, 38)
 S = 3  # dials are drawn 3 times larger, then reduced
 # where everything goes: page size, clock and its radius, the two gauges and their radius,
@@ -28,9 +29,11 @@ def angle(temp):
 
 class Theme:
     name = "Dashboard"
+    colours = {k: (k.capitalize(), v) for k, v in ENAMEL.items()}
 
     def __init__(self, settings):
-        self.hot = settings["hot_at"]
+        self.hot, self.fahrenheit = settings["hot_at"], settings.get("unit") == "f"
+        self.enamel = ENAMEL[settings.get("colour") or "green"]
         self.size, self.at, self.r, self.gauges, self.gr, self.names, self.memory = WIDE if is_wide(settings) else UPRIGHT
         self.base = self.make_base()
         self.kept = {}
@@ -39,8 +42,8 @@ class Theme:
         return 12
 
     def make_base(self):
-        CLOCK, R, GR = self.at, self.r, self.gr
-        im = Image.new("RGB", (self.size[0] * S, self.size[1] * S), GREEN)
+        CLOCK, R, GR, DEEP = self.at, self.r, self.gr, (14, 44, 37) if self.enamel == ENAMEL["green"] else mix(self.enamel, (0, 0, 0), .3)
+        im = Image.new("RGB", (self.size[0] * S, self.size[1] * S), self.enamel)
         d = ImageDraw.Draw(im)
 
         def ring(c, r, fill):
@@ -63,7 +66,7 @@ class Theme:
             text(d, at((CLOCK[0], CLOCK[1] + 1), R - 28, h * 30 - 90), str(h), "din-bold", 23, INK, "mm")
         for c in self.gauges.values():
             for t in range(LOW, HIGH + 1, 20):
-                text(d, at(c, GR - 22, angle(t)), str(t), "din-bold", 12, INK, "mm")
+                text(d, at(c, GR - 22, angle(t)), str(round(fahrenheit(t)) if self.fahrenheit else t), "din-bold", 12, INK, "mm")
         text(d, (self.gauges["cpu"][0], self.names), "Processor", "din", 17, CREAM, "ms")
         text(d, (self.gauges["gpu"][0], self.names), "Graphics", "din", 17, CREAM, "ms")
         return im
@@ -101,7 +104,7 @@ class Theme:
             if w:
                 icon = weather_icon(w["icon"], 26, RIM, (214, 206, 240))
                 im.paste(icon, (right - 42, 9), icon)
-                text(d, (right - 16, 53), "%d°" % round(w["temp"]), "din-bold", 25, CREAM, "rs")
+                text(d, (right - 16, 53), scene.degrees(w["temp"]) + "°", "din-bold", 25, CREAM, "rs")
             minute = now.minute * 6 - 90
             hour = (now.hour % 12 + now.minute / 60) * 30 - 90
             self.hand(im, CLOCK, self.r, [(INK, self.blade(CLOCK, hour, 14, 54 * k, 5, 3.4)), (INK, self.blade(CLOCK, minute, 16, 82 * k, 3.8, 2.2))])
@@ -116,7 +119,8 @@ class Theme:
         self.hand(im, CLOCK, self.r, [(NEEDLE, self.blade(CLOCK, second, 24, 90 * self.r / 106, 1.5, .8)), (NEEDLE, [(*CLOCK, 6)]), (CREAM, [(*CLOCK, 2)])])
         for part, c in self.gauges.items():
             temp, zone = getattr(scene, part), getattr(scene, part + "_zone")
-            text(d, (c[0], c[1] + 48), number(temp) + ("" if temp is None else "°"), "din-bold", 30, RED if zone == 2 else INK, "ms")
+            num = scene.degrees(temp)
+            text(d, (c[0], c[1] + 48), num + ("" if temp is None else "°"), "din-bold", 30 if len(num) < 3 else 24, RED if zone == 2 else INK, "ms")
             deg = angle(scene.soft(part, LOW))
             self.hand(im, c, self.gr, [(NEEDLE, self.blade(c, deg, 13, 49 * self.gr / 68, 2.8, 1)), (INK, [(*c, 8)]), (RIM, [(*c, 3)])])
         # memory as a fuel gauge

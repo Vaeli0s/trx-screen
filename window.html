@@ -13,11 +13,12 @@
   font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; color:var(--ink); background:var(--paper);
 }
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;display:grid;grid-template-columns:392px minmax(340px,1fr)}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:392px minmax(340px,1fr);accent-color:var(--ink)}
+h2{font-size:17px;line-height:1.3;margin:14px 0 18px;padding-top:26px;border-top:1px solid var(--line);font-weight:650}
 aside{background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;position:sticky;top:0;height:100vh}
 .device{padding:12px;border-radius:18px;background:var(--ink);line-height:0;box-shadow:0 14px 34px -18px oklch(24% .02 262/.55)}
 .stage{height:504px;display:grid;place-items:center} /* same height both ways, so the button never moves under the mouse */
-.device img{width:320px;height:auto;border-radius:7px;background:var(--paper)} .device.wide img{width:336px}
+.glass{position:relative} .device img{display:block;width:320px;height:auto;border-radius:7px;background:var(--paper)} .device.wide img{width:336px}
 .turn{display:flex;align-items:center;gap:12px;color:var(--soft)}
 #way{width:122px} #rotate{display:flex;align-items:center;gap:8px;background:var(--paper)} #rotate:hover{background:var(--track)} #rotate svg{width:17px;height:17px;transition:transform .3s cubic-bezier(.16,1,.3,1)}
 #again{margin:-8px 0 0;font-size:13.5px;color:var(--soft)} #again button{padding:2px 4px;border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;border-radius:5px} #again button:hover{text-decoration-thickness:2px} #again button:disabled{color:var(--soft);text-decoration:none}
@@ -50,16 +51,25 @@ input[type=range]:active::-webkit-slider-thumb{background:var(--track)}
 .three label:hover{background:var(--panel)} .three label:has(:checked){background:var(--ink);color:var(--paper)}
 .three label:has(:focus-visible){outline:2px solid oklch(58% .14 245);outline-offset:-3px}
 select{flex:1;min-width:0;font:inherit;color:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper)} select:hover{border-color:var(--soft)}
-.plain{padding:2px 4px;border:0;background:none;text-decoration:underline;text-underline-offset:3px;border-radius:5px;font-weight:500} .plain:hover{text-decoration-thickness:2px;background:none}
+.plain{padding:2px 4px;border:0;background:none;text-decoration:underline;text-underline-offset:3px;border-radius:5px;font-weight:500} .plain:hover{text-decoration-thickness:2px;background:none} .plain:disabled{background:none;text-decoration:none}
 [hidden]{display:none!important}
 .dropping::after{content:"Drop it to show it on your screen";position:fixed;inset:14px;display:grid;place-items:center;border-radius:16px;border:2px dashed var(--ink);background:oklch(97% .005 250/.94);font-size:21px;font-weight:650;pointer-events:none}
-.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:9px}
+.swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:7px;margin-top:9px}
 .swatches label{display:flex;align-items:center;gap:7px;padding:8px;border:1px solid var(--line);border-radius:9px;font-weight:500;cursor:pointer;transition:border-color .16s,background .16s}
 .swatches label:hover{background:var(--panel)}
 .swatches label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
 .swatches i{width:18px;height:18px;border-radius:6px;flex:none}
 .swatches input{position:absolute;opacity:0;pointer-events:none}
 .city{display:flex;gap:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:0 20px} .two{grid-template-columns:repeat(2,1fr)}
+.colour{display:flex;align-items:center;gap:10px;font-weight:600} input[type=color]{appearance:none;flex:none;width:44px;height:34px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--paper);cursor:pointer} input[type=color]:hover{border-color:var(--soft)}
+input[type=color]::-webkit-color-swatch-wrapper{padding:0} input[type=color]::-webkit-color-swatch{border:0;border-radius:5px;outline:1px solid oklch(24% .02 262/.14);outline-offset:-1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px} .chips button{font-weight:500;padding:6px 11px;border-radius:8px} .chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+#one{margin:0 0 24px;padding:16px;border-radius:12px;background:var(--panel)} #one .row:last-child{margin-bottom:0} #one .row{margin-bottom:18px} #one .three{background:var(--paper)}
+.between{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap}
+#pieces{position:absolute;inset:0;line-height:1.45;overflow:hidden;border-radius:7px} #pieces button{position:absolute;padding:0;border:0;border-radius:5px;background:none;cursor:grab;touch-action:none;outline:1px solid transparent;transition:none}
+#pieces:hover button{outline-color:oklch(99% .003 250/.45);box-shadow:0 0 0 2px oklch(24% .02 262/.25)} #pieces button.on{outline:2px solid oklch(72% .14 245);box-shadow:0 0 0 3px oklch(24% .02 262/.45)} #pieces button:active{cursor:grabbing}
+#pieces i{position:absolute;background:oklch(72% .14 245);pointer-events:none} #pieces i.v{width:1px;top:0;bottom:0} #pieces i.h{height:1px;left:0;right:0}
 input[type=text]{flex:1;min-width:0;font:inherit;color:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
 input[type=text]:hover{border-color:var(--soft)}
 button{font:inherit;font-weight:600;color:var(--ink);padding:8px 14px;border:1px solid var(--line);border-radius:9px;background:var(--paper);cursor:pointer;transition:background .16s,border-color .16s}
@@ -76,13 +86,13 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
 #made{margin:0;color:var(--soft)} #made a{color:var(--ink);font-weight:600;text-underline-offset:3px;border-radius:4px} #made a:hover{text-decoration-thickness:2px}
 #gone{display:none;margin:auto;text-align:center;padding:40px;max-width:44ch} .closed #gone{display:block}
 .closed{display:flex} .closed aside,.closed main{display:none}
-@media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto}main{max-width:none}footer{margin-top:0}}
+@media(max-width:760px){body{grid-template-columns:1fr}.pair{grid-template-columns:1fr}aside{position:static;height:auto}main{max-width:none}footer{margin-top:0}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <aside>
-  <div class="stage"><div class="device"><img id="live" src="/frame.png" alt="Live picture of the page on the screen"></div></div>
+  <div class="stage"><div class="device"><div class="glass"><img id="live" src="/frame.png" alt="Live picture of the page on the screen" draggable="false"><div id="pieces" hidden></div></div></div></div>
   <div class="turn"><button id="rotate" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9L20 8.5"/><path d="M20 3.5v5h-5"/></svg>Rotate</button><span id="way" role="status"></span></div>
   <p id="status" role="status">Connecting to the screen</p>
   <p id="again">Looks wrong? <button id="restart" type="button">Restart the screen</button></p>
@@ -103,19 +113,48 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
       </fieldset>
       <div class="row"><label class="switch" for="stats"><span>Show time and temperatures with it</span><input type="checkbox" role="switch" id="stats"></label></div>
     </div>
+    <div data-for="mine">
+      <div class="row">
+        <div class="top"><span class="name">Pieces on your page</span><button class="plain" id="undo" type="button" disabled>Undo</button></div>
+        <p class="hint" style="margin-top:0">Drag them on the picture, or pick one here and use the arrow keys. Upright and on its side are two separate pages.</p>
+        <div class="chips" id="chips"></div>
+        <div class="city" style="margin-top:10px"><select id="kind" aria-label="Piece to add"></select><button id="put" type="button">Add</button></div>
+      </div>
+      <div id="one" hidden>
+        <div class="row" id="one-text"><div class="top"><label for="words">Text</label></div><div class="city"><input type="text" id="words" maxlength="40" autocomplete="off" spellcheck="false"></div></div>
+        <fieldset class="row" id="one-look"><legend>Shown as</legend><div class="three"><label><input type="radio" name="look" value="number">Number</label><label><input type="radio" name="look" value="ring">Ring</label><label><input type="radio" name="look" value="bar">Bar</label></div></fieldset>
+        <div class="row"><div class="top"><label for="size">Size</label><output id="size-out"></output></div><input type="range" id="size"></div>
+        <div class="row between"><label class="colour" for="ink"><input type="color" id="ink">Colour</label><button id="remove" type="button">Remove this piece</button></div>
+      </div>
+      <div class="row between"><label class="colour" for="back"><input type="color" id="back">Background</label><span class="city"><button id="no-picture" type="button">No picture</button><button id="picture" type="button">Use a picture</button></span><input type="file" id="picture-file" accept="image/*" hidden></div>
+      <fieldset class="row"><legend>Letters</legend><div class="three"><label><input type="radio" name="font" value="round">Round</label><label><input type="radio" name="font" value="narrow">Narrow</label><label><input type="radio" name="font" value="typewriter">Typewriter</label></div></fieldset>
+      <div class="row">
+        <div class="city"><button id="keep" type="button">Save as a file</button><button id="open" type="button">Open a file</button><button id="over" type="button">Start over</button><input type="file" id="page-file" accept=".json,application/json" hidden></div>
+        <p class="hint" id="page-hint" role="status">Send the file to a friend, or keep several pages.</p>
+      </div>
+    </div>
+    <fieldset class="row" id="colours-row"><legend>Colour</legend><div class="swatches" id="colours"></div></fieldset>
+    <h2>Screen</h2>
     <div class="row">
       <div class="top"><label for="brightness">Brightness</label><output id="brightness-out"></output></div>
       <input type="range" id="brightness" min="10" max="100" step="5">
     </div>
-    <fieldset class="row" data-for="cool_colour">
-      <legend>Colour when cool</legend>
-      <div class="swatches">
-        <label><input type="radio" name="cool" value="sky"><i style="background:rgb(132 206 240)"></i>Sky</label>
-        <label><input type="radio" name="cool" value="mint"><i style="background:rgb(134 217 184)"></i>Mint</label>
-        <label><input type="radio" name="cool" value="lilac"><i style="background:rgb(190 178 242)"></i>Lilac</label>
-        <label><input type="radio" name="cool" value="silver"><i style="background:rgb(190 200 212)"></i>Silver</label>
-      </div>
-    </fieldset>
+    <div class="row"><label class="switch" for="night"><span>Dim it at night</span><input type="checkbox" role="switch" id="night"></label></div>
+    <div id="night-more" hidden>
+      <div class="row pair"><div><div class="top"><label for="night-from">From</label></div><div class="city"><select id="night-from"></select></div></div><div><div class="top"><label for="night-to">Until</label></div><div class="city"><select id="night-to"></select></div></div></div>
+      <div class="row"><div class="top"><label for="dim">Brightness at night</label><output id="dim-out"></output></div><input type="range" id="dim" min="0" max="100" step="5"></div>
+    </div>
+    <div class="row"><label class="switch" for="moving"><span>Animations</span><input type="checkbox" role="switch" id="moving"></label></div>
+    <div class="row">
+      <div class="top"><label for="model">Your screen</label></div>
+      <div class="city"><select id="model" aria-describedby="model-hint"></select></div>
+      <p class="hint" id="model-hint">Choose it by hand only if it is not found or the picture is wrong.</p>
+    </div>
+    <h2>Time, weather and temperatures</h2>
+    <div class="row pair">
+      <fieldset class="row" style="margin:0"><legend>Clock</legend><div class="three two"><label><input type="radio" name="clock" value="24">14:05</label><label><input type="radio" name="clock" value="12">2:05</label></div></fieldset>
+      <fieldset class="row" style="margin:0"><legend>Degrees</legend><div class="three two"><label><input type="radio" name="unit" value="c">°C</label><label><input type="radio" name="unit" value="f">°F</label></div></fieldset>
+    </div>
     <div class="row">
       <div class="top"><label for="hot">Turn red at</label><output id="hot-out"></output></div>
       <input type="range" id="hot" min="60" max="95" step="1" aria-describedby="hot-hint">
@@ -127,30 +166,98 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
       <ul id="places"></ul>
       <p class="hint" id="city-hint" role="status" hidden></p>
     </div>
-    <div class="row"><label class="switch" for="moving"><span>Animations</span><input type="checkbox" role="switch" id="moving"></label></div>
   </form>
   <footer><button id="quit" type="button">Close TRX Screen</button><p id="made">Made by <a href="https://spectraprod.com" target="_blank" rel="noopener noreferrer">Spectra</a></p></footer>
 </main>
 <div id="gone"><h1 id="gone-title"></h1><p id="gone-text"></p></div>
 <script>
-const $=id=>document.getElementById(id), token="__TOKEN__", about=__ABOUT__; let closed=false, timer, typing=false, waiting={}, seen="";
-for(const t of about.themes){const l=document.createElement("label"),i=document.createElement("input"),p=document.createElement("img");i.type="radio";i.name="theme";i.value=t.id;p.alt="";p.onerror=()=>{if((p.tries=(p.tries||0)+1)<5)setTimeout(()=>p.src=p.src,700*p.tries)};p.dataset.theme=t.id;l.append(i,p,t.name);$("themes").append(l);i.onchange=()=>{options(t.id);save(()=>({theme:t.id}))}}
-const options=id=>{const has=(about.themes.find(t=>t.id===id)||{options:[]}).options;document.querySelectorAll("[data-for]").forEach(e=>e.hidden=!has.includes(e.dataset.for))};
-function pictures(s){const wide=s.turn%180===90,key=JSON.stringify([s.cool_colour,s.hot_at,s.gif,s.gif_size,s.gif_stats,wide]);$("themes").classList.toggle("wide",wide);if(key===seen)return;const old=seen&&JSON.parse(seen);seen=key;document.querySelectorAll("[data-theme]").forEach(p=>{const t=about.themes.find(t=>t.id===p.dataset.theme);if(!old||old[1]!==s.hot_at||old[5]!==wide||t.options.length)p.src=`/theme/${encodeURIComponent(t.id)}.png?${encodeURIComponent(key)}`})}
+const $=id=>document.getElementById(id), token="__TOKEN__", about=__ABOUT__; let closed=false, timer, typing=false, waiting={}, seen={};
+const fits=(n,v)=>document.querySelector(`[name=${n}][value="${CSS.escape(v)}"]`), theme=()=>(document.querySelector("[name=theme]:checked")||{}).value;
+for(const t of about.themes){const l=document.createElement("label"),i=document.createElement("input"),p=document.createElement("img");i.type="radio";i.name="theme";i.value=t.id;p.alt="";p.onerror=()=>{if((p.tries=(p.tries||0)+1)<5)setTimeout(()=>p.src=p.src,700*p.tries)};p.dataset.theme=t.id;l.append(i,p,t.name);$("themes").append(l);i.onchange=()=>{options(t.id);save(()=>({theme:t.id}));hurry()}}
+const options=id=>{const has=(about.themes.find(t=>t.id===id)||{options:[]}).options;document.querySelectorAll("[data-for]").forEach(e=>e.hidden=!has.includes(e.dataset.for));swatches(id)};
+let colours={};
+function swatches(id){const t=about.themes.find(t=>t.id===id),all=t?t.colours:[];$("colours-row").hidden=!all.length;if($("colours").dataset.of!==id){$("colours").dataset.of=id;$("colours").replaceChildren(...all.map(([key,name,rgb])=>{const l=document.createElement("label"),i=document.createElement("input"),c=document.createElement("i");i.type="radio";i.name="colour";i.value=key;c.style.background=`rgb(${rgb.join(" ")})`;l.append(i,c,name);i.onchange=()=>{colours[id]=key;save(()=>({colours:{...colours}}))};return l}))}const now=all.length&&fits("colour",colours[id]||all[0][0]);if(now)now.checked=true}
+for(const s of ["night-from","night-to"])for(let h=0;h<24;h++)$(s).append(new Option("",h));
+$("model").append(new Option("Find it for me","auto"),...about.screens.map(([k,n])=>new Option(n,k)));
+function pictures(st){$("themes").classList.toggle("wide",st.settings.turn%180===90);document.querySelectorAll("[data-theme]").forEach(p=>{const id=p.dataset.theme,now=st.pictures[id];if(seen[id]!==now){seen[id]=now;p.src=`/theme/${encodeURIComponent(id)}.png?${now}`}})}
 const api=async(path,body)=>{const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Token":token,"Content-Type":"application/json"},body:body&&JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r.json()};
 const paint=el=>el.style.setProperty("--at",(el.value-el.min)/(el.max-el.min)*100+"%");
-function labels(){$("brightness-out").textContent=$("brightness").value+"%";$("hot-out").textContent=$("hot").value+"°C";$("hot-hint").textContent=`Orange starts at ${$("hot").value-5}°C.`;paint($("brightness"));paint($("hot"))}
-function fill(s){$("brightness").value=s.brightness;$("hot").value=s.hot_at;$("moving").checked=s.animations;$("stats").checked=s.gif_stats;for(const [n,v] of [["cool",s.cool_colour],["gifsize",s.gif_size],["theme",s.theme]]){const e=document.querySelector(`[name=${n}][value="${CSS.escape(v)}"]`);if(e)e.checked=true}options(s.theme);pictures(s);if(!typing)$("city").value=s.city;labels()}
-const words={on:["on","Showing on your screen"],busy:["problem","Another app is using the screen. Close it to show this page."],missing:["problem","Screen not found. Check its USB cable."],frozen:["problem","The screen stopped answering. Unplug its USB cable, wait 5 seconds, then plug it back in."],starting:["","Connecting to the screen"]};
+function labels(){$("brightness-out").textContent=$("brightness").value+"%";const f=fits("unit","f").checked,deg=v=>(f?Math.round(v*9/5+32)+"°F":v+"°C");$("hot-out").textContent=deg(+$("hot").value);$("hot-hint").textContent=`Orange starts at ${deg($("hot").value-5)}.`;$("dim-out").textContent=$("dim").value+"%";paint($("dim"));paint($("brightness"));paint($("hot"));$("night-more").hidden=!$("night").checked;const twelve=fits("clock","12").checked;for(const s of ["night-from","night-to"])for(const o of $(s).options)o.textContent=twelve?`${o.value%12||12}:00 ${o.value<12?"am":"pm"}`:String(o.value).padStart(2,"0")+":00"}
+function fill(s){$("brightness").value=s.brightness;$("hot").value=s.hot_at;$("moving").checked=s.animations;$("stats").checked=s.gif_stats;$("night").checked=s.night;$("night-from").value=s.night_from;$("night-to").value=s.night_to;$("dim").value=s.night_brightness;$("model").value=s.screen;colours={...s.colours};for(const [n,v] of [["unit",s.unit],["clock",s.clock],["gifsize",s.gif_size],["theme",s.theme]]){const e=fits(n,v);if(e)e.checked=true}options(s.theme);if(!typing)$("city").value=s.city;labels()}
+const words={on:["on","Showing on your screen"],busy:["problem","Another app is using the screen. Close it to show this page."],missing:["problem","Screen not found. Check its USB cable, or choose your screen in the list."],frozen:["problem","The screen stopped answering. Unplug its USB cable, wait 5 seconds, then plug it back in."],starting:["","Connecting to the screen"]};
 function list(st){const want=st.gifs.join("\n");if($("gif").dataset.list!==want){$("gif").dataset.list=want;$("gif").replaceChildren(...st.gifs.map(g=>new Option(g.replace(/\.[^.]+$/,""),g)))}$("gif").disabled=!st.gifs.length;if(document.activeElement!==$("gif"))$("gif").value=st.settings.gif;if(!busy&&st.note&&$("gif-hint").textContent!==st.note)$("gif-hint").textContent=st.note}
 let busy=false,saved=0,turn=0,spins=0;
 function face(t){turn=t;$("way").textContent={0:"Upright",90:"On its side",180:"Upside down",270:"On its other side"}[t]}
-function show(st){const now=document.querySelector(`[name=theme][value="${CSS.escape(st.settings.theme)}"]`);if(now&&!now.checked&&Date.now()-saved>2500){now.checked=true;options(st.settings.theme)} // changed from the tray icon
+function show(st){const now=fits("theme",st.settings.theme);if(now&&!now.checked&&Date.now()-saved>2500){now.checked=true;options(st.settings.theme)} // changed from the tray icon
   if(Date.now()-saved>2500||!$("way").textContent)face(st.settings.turn);
-  list(st);pictures(st.settings);$("restart").disabled=st.status==="starting";let [c,t]=words[st.status];if(st.dropping&&st.status!=="on"){c="problem";t="The screen keeps disconnecting. Try another USB port or cable, then click Restart the screen."}else if(st.calm&&st.status==="on"){c="problem";t="Animations are paused because the screen kept disconnecting. Turn them off and on to try again."}else if(st.broken){c="problem";t="The theme "+st.broken+" has a mistake in it. Look in log.txt."}else if(st.status==="on"&&!st.afterburner){c="problem";t="Open MSI Afterburner to see the processor temperature."}else if(st.status==="on"&&st.weather_error&&!st.weather&&st.settings.city){c="problem";t="No weather yet. Check the internet connection."}$("status").className=c;if($("status").textContent!==t)$("status").textContent=t}
+  list(st);pictures(st);fresh(st);$("model-hint").textContent=st.settings.screen==="auto"&&st.status==="on"&&st.screen?`Found: ${st.screen}`:"Choose it by hand only if it is not found or the picture is wrong.";$("restart").disabled=st.status==="starting";let [c,t]=words[st.status];if(st.dropping&&st.status!=="on"){c="problem";t="The screen keeps disconnecting. Try another USB port or cable, then click Restart the screen."}else if(st.calm&&st.status==="on"){c="problem";t="Animations are paused because the screen kept disconnecting. Turn them off and on to try again."}else if(st.broken){c="problem";t="The theme "+st.broken+" has a mistake in it. Look in log.txt."}else if(st.status==="on"&&!st.afterburner){c="problem";t="Open MSI Afterburner to see the processor temperature."}else if(st.status==="on"&&st.weather_error&&!st.weather&&st.settings.city){c="problem";t="No weather yet. Check the internet connection."}$("status").className=c;if($("status").textContent!==t)$("status").textContent=t}
 function gone(title,text){closed=true;document.body.classList.add("closed");$("gone-title").textContent=title;$("gone-text").textContent=text;setTimeout(()=>setInterval(()=>fetch("/hello").then(r=>r.ok&&location.reload()).catch(()=>{}),2000),6000)}
 async function tick(){if(closed)return;if(!document.hidden){try{show(await api("/state"));}catch{if(!closed)gone("TRX Screen is not running","Start it again with its shortcut, then close this window.")}}setTimeout(tick,1000)}
-function film(){if(closed)return;const p=new Image(),next=()=>setTimeout(film,document.hidden?1000:120);p.onload=()=>{$("live").src=p.src;document.querySelector(".device").classList.toggle("wide",p.naturalWidth>p.naturalHeight);next()};p.onerror=()=>setTimeout(film,1000);p.src="/frame.png?"+Date.now()}
+let filming,soon=false,lastPicture="";
+async function film(){if(closed)return;soon=false;let wait=document.hidden?1000:120;
+  try{const mine=theme()==="mine"&&page,r=await fetch(mine?"/page":"/frame.png",mine?{method:"POST",headers:{"X-Token":token,"Content-Type":"application/json"},body:JSON.stringify({pages:page,turn})}:{});if(!r.ok)throw r.status;
+    const boxes=mine?JSON.parse(r.headers.get("X-Boxes")):null,src=URL.createObjectURL(await r.blob()),p=new Image();p.src=src;await p.decode();
+    $("live").src=src;URL.revokeObjectURL(lastPicture);lastPicture=src;document.querySelector(".device").classList.toggle("wide",p.naturalWidth>p.naturalHeight);if(!soon||!drag)frames(boxes,320/p.naturalWidth*(p.naturalWidth>p.naturalHeight?1.05:1))}
+  catch{wait=1000}
+  filming=setTimeout(film,soon?0:wait)}
+function hurry(){if(soon)return;soon=true;if(filming){clearTimeout(filming);filming=0;film()}}
+
+/* --- the page people put together themselves ------------------------------------------- */
+let page=null,picked=-1,drag=null,edited=0,history=[],grouped=0;
+const way=()=>turn%180===90?"wide":"upright",now=()=>page[way()],glass=()=>turn%180===90?[480,320]:[320,480];
+const title=p=>p.kind==="text"&&p.text?p.text:about.kinds[p.kind];
+function fresh(st){const text=JSON.stringify(st.settings.pages);if(page&&(Date.now()-edited<3000||text===JSON.stringify(page)))return;page=JSON.parse(text);picked=Math.min(picked,now().pieces.length-1);panel()}
+function remember(group){const text=JSON.stringify(page);if(!group||group!==grouped||Date.now()-edited>1200){if(history[history.length-1]!==text)history.push(text);if(history.length>60)history.shift()}grouped=group||0;$("undo").disabled=false}
+function changed(){edited=Date.now();save(()=>({pages:page}));hurry()}
+function pick(i){picked=i;panel()}
+function panel(){if(!page)return;const list=now().pieces,p=list[picked];
+  $("chips").replaceChildren(...list.map((q,i)=>{const b=document.createElement("button");b.type="button";b.textContent=title(q);b.setAttribute("aria-pressed",i===picked);b.onclick=()=>{pick(i===picked?-1:i);const c=$("chips").children[i];if(c)c.focus()};b.onkeydown=e=>keys(e,i);return b}));
+  $("put").disabled=list.length>=about.most;$("one").hidden=!p;$("back").value=now().back;$("no-picture").hidden=!now().picture;fits("font",now().font).checked=true;
+  if(p){$("one-text").hidden=p.kind!=="text";if(document.activeElement!==$("words"))$("words").value=p.text;$("one-look").hidden=!about.readings.includes(p.kind);fits("look",p.look).checked=true;[$("size").min,$("size").max]=about.looks[p.look];$("size").value=p.size;$("size-out").textContent=p.size;paint($("size"));$("ink").value=p.colour}
+  [...$("pieces").querySelectorAll("button")].forEach((b,i)=>b.classList.toggle("on",i===picked))}
+let scale=1;
+function frames(boxes,s){scale=s;$("pieces").hidden=!boxes;if(!boxes)return;const have=$("pieces").querySelectorAll("button");
+  for(let i=have.length;i<boxes.length;i++){const b=document.createElement("button");b.type="button";b.onpointerdown=e=>grab(e,b);b.onkeydown=e=>keys(e,[...$("pieces").querySelectorAll("button")].indexOf(b));b.onfocus=()=>{const i=[...$("pieces").querySelectorAll("button")].indexOf(b);if(i!==picked)pick(i)};$("pieces").append(b)}
+  [...have].slice(boxes.length).forEach(b=>b.remove());
+  $("pieces").querySelectorAll("button").forEach((b,i)=>{const [x0,y0,x1,y1]=boxes[i],p=now().pieces[i];if(!p)return;b.at=[x0-p.x,y0-p.y];Object.assign(b.style,{left:x0*s+"px",top:y0*s+"px",width:(x1-x0)*s+"px",height:(y1-y0)*s+"px",zIndex:Math.max(1,999-Math.round((x1-x0)*(y1-y0)/200))});b.setAttribute("aria-label",title(p)+", arrow keys move it, Delete removes it");b.classList.toggle("on",i===picked)})}
+function lines(x,y){$("pieces").querySelectorAll("i").forEach(l=>l.remove());for(const [v,c,side] of [[x,"v","left"],[y,"h","top"]])if(v!==null){const l=document.createElement("i");l.className=c;l.style[side]=v*scale+"px";$("pieces").append(l)}}
+function grab(e,b){if(e.button)return;const i=[...$("pieces").querySelectorAll("button")].indexOf(b);pick(i);const p=now().pieces[i];drag={b,p,i,x:p.x-e.clientX/scale,y:p.y-e.clientY/scale,moved:false};b.setPointerCapture(e.pointerId);
+  const near=(v,all)=>all.find(a=>Math.abs(a-v)<=5),[w,h]=glass(),rest=now().pieces.filter(q=>q!==p);
+  b.onpointermove=e=>{const x=Math.max(0,Math.min(w,Math.round(drag.x+e.clientX/scale))),y=Math.max(0,Math.min(h,Math.round(drag.y+e.clientY/scale)));if(!drag.moved){if(Math.abs(x-p.x)+Math.abs(y-p.y)<3)return;remember();drag.moved=true}
+    const sx=e.altKey?undefined:near(x,[w/2,...rest.map(q=>q.x)]),sy=e.altKey?undefined:near(y,[h/2,...rest.map(q=>q.y)]);p.x=sx??x;p.y=sy??y;b.style.left=(p.x+b.at[0])*scale+"px";b.style.top=(p.y+b.at[1])*scale+"px";lines(sx??null,sy??null);changed()};
+  b.onpointerup=b.onpointercancel=()=>{b.onpointermove=b.onpointerup=b.onpointercancel=null;drag=null;lines(null,null);hurry()}}
+function keys(e,i){const step=e.shiftKey?10:1,d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key],p=now().pieces[i],[w,h]=glass();if(!p)return;if(d){e.preventDefault();if(picked!==i)pick(i);remember("keys"+i);p.x=Math.max(0,Math.min(w,p.x+d[0]*step));p.y=Math.max(0,Math.min(h,p.y+d[1]*step));changed()}else if(e.key==="Delete"){e.preventDefault();picked=i;$("remove").click()}}
+function set(group,change){const p=now().pieces[picked];if(!p)return;remember(group+picked);change(p);panel();changed()}
+$("kind").append(...Object.entries(about.kinds).map(([k,n])=>new Option(n,k)));
+function room(w,h){const [W,H]=glass(),used=[...$("pieces").querySelectorAll("button")].map((b,i)=>{const p=now().pieces[i];return p&&b.at?[p.x+b.at[0],p.y+b.at[1],p.x+b.at[0]+b.offsetWidth/scale,p.y+b.at[1]+b.offsetHeight/scale]:[0,0,0,0]});let best=null; // the emptiest place for a new piece
+  for(let y=h/2+8;y<=H-h/2-8;y+=8)for(const x of [W/2,W/4,W*3/4]){if(x-w/2<4||x+w/2>W-4)continue;const over=used.reduce((n,b)=>n+Math.max(0,Math.min(x+w/2,b[2])-Math.max(x-w/2,b[0]))*Math.max(0,Math.min(y+h/2,b[3])-Math.max(y-h/2,b[1])),0)+(x===W/2?0:.1);if(!best||over<best[0])best=[over,x,y]}
+  return best?[Math.round(best[1]),Math.round(best[2])]:[W/2,H/2]}
+$("put").onclick=()=>{remember();const kind=$("kind").value,reading=about.readings.includes(kind),n=now().pieces.length,size=reading?100:kind==="time"?64:24,[x,y]=reading?room(100,100):room(size*3.2,size*1.4);now().pieces.push({kind,x,y,size,colour:"#f7efe2",look:reading?"ring":"number",text:kind==="text"?"Hello":""});pick(n);changed();if(kind==="text"){$("words").focus();$("words").select()}};
+$("remove").onclick=()=>{if(!now().pieces[picked])return;remember();now().pieces.splice(picked,1);pick(-1);changed()};
+$("words").oninput=()=>set("words",p=>p.text=$("words").value);
+$("size").oninput=()=>set("size",p=>p.size=+$("size").value);
+$("ink").oninput=()=>set("ink",p=>p.colour=$("ink").value);
+document.querySelectorAll("[name=look]").forEach(r=>r.onchange=()=>set("",p=>{const [a,b]=about.looks[p.look],[c,d]=about.looks[r.value],usual={number:54,ring:120,bar:240};p.look=r.value;p.size=Math.max(c,Math.min(d,usual[r.value]))}));
+document.querySelectorAll("[name=font]").forEach(r=>r.onchange=()=>{remember();now().font=r.value;changed()});
+$("back").oninput=()=>{remember("back");now().back=$("back").value;changed()};
+$("no-picture").onclick=()=>{remember();now().picture="";panel();changed()};
+$("picture").onclick=()=>$("picture-file").click();
+const say=t=>$("page-hint").textContent=t;
+async function upload(blob){const r=await fetch("/picture",{method:"POST",headers:{"X-Token":token},body:blob});if(!r.ok)throw r.status;return (await r.json()).name}
+$("picture-file").onchange=async()=>{const f=$("picture-file").files[0];$("picture-file").value="";if(!f)return;try{const name=await upload(f);remember();now().picture=name;panel();changed();say("The picture is your background now.")}catch(e){say(e===413?"This picture is too large. The limit is 40 MB.":"This file is not a picture.")}};
+function back(){const old=history.pop();if(old===undefined)return;page=JSON.parse(old);grouped=0;$("undo").disabled=!history.length;picked=-1;panel();changed()}
+$("undo").onclick=back;
+addEventListener("keydown",e=>{if(theme()==="mine"&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="z"&&e.target.type!=="text"){e.preventDefault();back()}});
+$("over").onclick=()=>{remember();page=JSON.parse(JSON.stringify(about.start));pick(-1);changed();say("Back to the first page. Undo brings yours back.")};
+$("keep").onclick=async()=>{const pictures={};try{for(const w of ["upright","wide"]){const n=page[w].picture;if(n&&!pictures[n]){const r=await fetch("/picture/"+n);if(!r.ok)continue;const b=await r.blob();pictures[n]=await new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result);f.readAsDataURL(b)})}}
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({app:"trx-screen",pages:page,pictures},null,1)],{type:"application/json"}));a.download="My screen page.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),9000);say("Saved in your Downloads folder.")}catch{say("Could not save the file. Try again.")}};
+$("open").onclick=()=>$("page-file").click();
+$("page-file").onchange=async()=>{const f=$("page-file").files[0];$("page-file").value="";if(!f)return;
+  try{const got=JSON.parse(await f.text());if(got.app!=="trx-screen"||!got.pages)throw 0;const next=JSON.parse(JSON.stringify(page));
+    for(const w of ["upright","wide"]){if(!got.pages[w])continue;next[w]=got.pages[w];const data=(got.pictures||{})[next[w].picture];next[w].picture=typeof data==="string"&&data.startsWith("data:image/")?await upload(await (await fetch(data)).blob()):""}
+    const st=await api("/settings",{pages:next});remember();page=st.settings.pages;edited=Date.now();pick(-1);hurry();say("Opened. Undo brings your page back.")}
+  catch{say("This is not a page saved by TRX Screen.")}};
+
 const save=body=>{saved=Date.now();Object.assign(waiting,body());clearTimeout(timer);timer=setTimeout(()=>{const b=waiting;waiting={};api("/settings",b).then(show).catch(()=>{})},90)};
 async function add(file){if(!file||busy)return;if(file.size>40*1024*1024){$("gif-hint").textContent="This file is too large. The limit is 40 MB.";return}
   busy=true;$("add").disabled=true;$("gif-hint").textContent="Adding "+file.name;
@@ -161,14 +268,18 @@ $("add").onclick=()=>$("file").click();$("file").onchange=()=>add($("file").file
 $("folder").onclick=()=>api("/folder",{}).catch(()=>{});
 $("gif").onchange=()=>save(()=>({gif:$("gif").value}));
 $("stats").onchange=()=>save(()=>({gif_stats:$("stats").checked}));
+$("night").onchange=()=>{labels();save(()=>({night:$("night").checked}))};
+$("night-from").onchange=()=>save(()=>({night_from:+$("night-from").value}));$("night-to").onchange=()=>save(()=>({night_to:+$("night-to").value}));
+$("dim").oninput=()=>{labels();save(()=>({night_brightness:+$("dim").value}))};
+$("model").onchange=()=>save(()=>({screen:$("model").value}));
+for(const n of ["unit","clock"])document.querySelectorAll(`[name=${n}]`).forEach(r=>r.onchange=()=>{labels();save(()=>({[n]:r.value}));hurry()});
 $("moving").onchange=()=>save(()=>({animations:$("moving").checked}));
 document.querySelectorAll("[name=gifsize]").forEach(r=>r.onchange=()=>save(()=>({gif_size:r.value})));
 let over=0;addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("dropping");clearTimeout(over);over=setTimeout(()=>document.body.classList.remove("dropping"),160)});
 addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dropping");add(e.dataTransfer.files[0])});
 $("brightness").oninput=()=>{labels();save(()=>({brightness:+$("brightness").value}))};
 $("hot").oninput=()=>{labels();save(()=>({hot_at:+$("hot").value}))};
-$("rotate").onclick=()=>{face((turn+90)%360);$("rotate").firstElementChild.style.transform=`rotate(${++spins*360}deg)`;save(()=>({turn}))};
-document.querySelectorAll("[name=cool]").forEach(r=>r.onchange=()=>save(()=>({cool_colour:r.value})));
+$("rotate").onclick=()=>{face((turn+90)%360);$("rotate").firstElementChild.style.transform=`rotate(${++spins*360}deg)`;save(()=>({turn}));pick(-1);hurry()};
 const hint=t=>{$("city-hint").textContent=t;$("city-hint").hidden=!t};
 $("city").oninput=()=>{typing=true;hint("")};
 $("f").onsubmit=async e=>{e.preventDefault();const name=$("city").value.trim();$("places").replaceChildren();if(name.length<2)return hint("Type a city name first.");
