@@ -1,0 +1,55 @@
+"""What a theme gets each time it draws: the time, the readings and the settings."""
+import math
+
+COOL, WARM, HOT = 0, 1, 2
+
+
+def heat_zone(temp, hot_at, before=COOL):
+    """Cool, warm or hot. Going back down needs 2 degrees extra, so colours never flicker."""
+    if temp is None:
+        return COOL
+    temp = round(temp)
+    zone = HOT if temp >= hot_at else WARM if temp >= hot_at - 5 else COOL
+    if zone < before and temp > (hot_at if before == HOT else hot_at - 5) - 3:
+        return before
+    return zone
+
+
+class Scene:
+    """
+    now      the date and time
+    t, dt    seconds since the theme started, and since the last picture (dt is 0 when animations are off)
+    cpu, gpu temperature in degrees, or None when there is no reading
+    cpu_use, gpu_use   0 to 100, or None
+    cpu_zone, gpu_zone COOL, WARM or HOT
+    ram_used, ram_total in GB
+    weather  {"temp": 5.1, "icon": "rain"} or None; the icon names are in draw.weather_icon
+    soft     the same readings, but gliding from one value to the next: scene.soft("cpu")
+    """
+
+    def __init__(self, settings):
+        self.settings = settings
+        self.t = self.dt = 0.0
+        self.now = self.weather = None
+        self.cpu = self.gpu = self.cpu_use = self.gpu_use = None
+        self.cpu_zone = self.gpu_zone = COOL
+        self.ram_used, self.ram_total = 0.0, 1.0
+        self.animate = True
+        self._soft = {}
+
+    @property
+    def ram(self):
+        return max(0.0, min(1.0, self.ram_used / self.ram_total)) if self.ram_total else 0.0
+
+    def step(self, now, dt, animate):
+        self.now, self.animate = now, animate
+        self.dt = dt if animate else 0.0
+        self.t += self.dt
+        k = 1 - math.exp(-dt * 3) if animate else 1.0
+        for name in ("cpu", "gpu", "cpu_use", "gpu_use", "ram"):
+            v, old = getattr(self, name), self._soft.get(name)
+            self._soft[name] = v if v is None or old is None else old + (v - old) * k
+
+    def soft(self, name, missing=0.0):
+        v = self._soft.get(name)
+        return missing if v is None else v

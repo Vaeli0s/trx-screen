@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRX Screen</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='2' width='20' height='28' rx='7' fill='%23dfe5ec'/%3E%3Cpath d='M6 16h20v7a7 7 0 0 1-7 7h-6a7 7 0 0 1-7-7z' fill='%2360b6e4'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:oklch(99% .003 250); --panel:oklch(95.5% .006 250); --line:oklch(90% .008 250);
+  --ink:oklch(24% .02 262); --soft:oklch(48% .02 260); --track:oklch(88% .01 250);
+  --good:oklch(52% .12 155); --bad:oklch(52% .17 28);
+  font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; color:var(--ink); background:var(--paper);
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;grid-template-columns:392px minmax(340px,1fr)}
+aside{background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;position:sticky;top:0;height:100vh}
+.device{padding:12px;border-radius:18px;background:var(--ink);line-height:0;box-shadow:0 14px 34px -18px oklch(24% .02 262/.55)}
+.device img{width:320px;height:480px;border-radius:7px;background:var(--paper)}
+#again{margin:-8px 0 0;font-size:13.5px;color:var(--soft)} #again button{padding:2px 4px;border:0;background:none;color:var(--ink);text-decoration:underline;text-underline-offset:3px;border-radius:5px} #again button:hover{text-decoration-thickness:2px} #again button:disabled{color:var(--soft);text-decoration:none}
+#status{display:flex;align-items:baseline;gap:9px;margin:0;max-width:320px;font-weight:600}
+#status::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--soft)}
+#status.on::before{background:var(--good)} #status.problem::before{background:var(--bad)}
+main{padding:30px 28px 26px;display:flex;flex-direction:column;max-width:600px}
+h1{font-size:21px;line-height:1.2;margin:0 0 24px;font-weight:650;letter-spacing:-.01em}
+form{display:contents}
+.row{margin:0 0 24px;padding:0;border:0;min-width:0}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:9px}
+label,legend,.name{font-weight:600;padding:0}
+output{color:var(--soft);font-variant-numeric:tabular-nums}
+.hint{margin:7px 0 0;color:var(--soft);font-size:13.5px}
+input[type=range]{appearance:none;width:100%;height:22px;margin:0;background:none;cursor:pointer;display:block}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(to right,var(--ink) var(--at,50%),var(--track) var(--at,50%))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
+input[type=range]:hover::-webkit-slider-thumb{background:var(--panel)}
+input[type=range]:active::-webkit-slider-thumb{background:var(--track)}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:14px 12px;margin-top:10px}
+.themes label{display:block;cursor:pointer;font-weight:500;font-size:14px;text-align:center}
+.themes img{display:block;width:100%;height:auto;aspect-ratio:2/3;border-radius:8px;margin-bottom:6px;background:var(--track);outline:1px solid var(--line);transition:outline-color .16s}
+.themes label:hover img{outline-color:var(--soft)}
+.themes label:has(:checked) img{outline:3px solid var(--ink);outline-offset:2px} .themes label:has(:checked){font-weight:650}
+.themes label:has(:focus-visible) img{outline:3px solid oklch(58% .14 245);outline-offset:2px}
+.themes input,.three input{position:absolute;opacity:0;pointer-events:none}
+.three{display:grid;grid-template-columns:repeat(3,1fr);margin-top:9px;border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.three label{padding:8px;text-align:center;font-weight:500;cursor:pointer;transition:background .16s} .three label+label{border-left:1px solid var(--line)}
+.three label:hover{background:var(--panel)} .three label:has(:checked){background:var(--ink);color:var(--paper)}
+.three label:has(:focus-visible){outline:2px solid oklch(58% .14 245);outline-offset:-3px}
+select{flex:1;min-width:0;font:inherit;color:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper)} select:hover{border-color:var(--soft)}
+.plain{padding:2px 4px;border:0;background:none;text-decoration:underline;text-underline-offset:3px;border-radius:5px;font-weight:500} .plain:hover{text-decoration-thickness:2px;background:none}
+[hidden]{display:none!important}
+.dropping::after{content:"Drop it to show it on your screen";position:fixed;inset:14px;display:grid;place-items:center;border-radius:16px;border:2px dashed var(--ink);background:oklch(97% .005 250/.94);font-size:21px;font-weight:650;pointer-events:none}
+.swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:9px}
+.swatches label{display:flex;align-items:center;gap:7px;padding:8px;border:1px solid var(--line);border-radius:9px;font-weight:500;cursor:pointer;transition:border-color .16s,background .16s}
+.swatches label:hover{background:var(--panel)}
+.swatches label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.swatches i{width:18px;height:18px;border-radius:6px;flex:none}
+.swatches input{position:absolute;opacity:0;pointer-events:none}
+.city{display:flex;gap:8px}
+input[type=text]{flex:1;min-width:0;font:inherit;color:inherit;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
+input[type=text]:hover{border-color:var(--soft)}
+button{font:inherit;font-weight:600;color:var(--ink);padding:8px 14px;border:1px solid var(--line);border-radius:9px;background:var(--paper);cursor:pointer;transition:background .16s,border-color .16s}
+button:hover{background:var(--panel);border-color:var(--soft)} button:active{background:var(--track)}
+button:disabled{color:var(--soft);cursor:default;background:var(--panel);border-color:var(--line)}
+#places{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
+#places button{width:100%;text-align:left;font-weight:500;padding:7px 11px} #places span{color:var(--soft)}
+.switch{display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:pointer}
+.switch input{appearance:none;flex:none;width:42px;height:24px;margin:0;border-radius:12px;background:oklch(72% .015 255);position:relative;cursor:pointer;transition:background .18s}
+.switch input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--paper);transition:transform .18s cubic-bezier(.2,.8,.2,1)}
+.switch input:checked{background:var(--ink)} .switch input:checked::after{transform:translateX(18px)}
+:focus-visible,.swatches label:has(:focus-visible){outline:2px solid oklch(58% .14 245);outline-offset:2px}
+footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
+#made{margin:0;color:var(--soft)} #made a{color:var(--ink);font-weight:600;text-underline-offset:3px;border-radius:4px} #made a:hover{text-decoration-thickness:2px}
+#gone{display:none;margin:auto;text-align:center;padding:40px;max-width:44ch} .closed #gone{display:block}
+.closed{display:flex} .closed aside,.closed main{display:none}
+@media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto}main{max-width:none}footer{margin-top:0}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="device"><img id="live" src="/frame.png" width="320" height="480" alt="Live picture of the page on the screen"></div>
+  <p id="status" role="status">Connecting to the screen</p>
+  <p id="again">Looks wrong? <button id="restart" type="button">Restart the screen</button></p>
+</aside>
+<main>
+  <h1>TRX Screen</h1>
+  <form id="f">
+    <fieldset class="row"><legend>Theme</legend><div class="themes" id="themes"></div></fieldset>
+    <div data-for="gif">
+      <div class="row">
+        <div class="top"><label for="gif">GIF</label><button class="plain" id="folder" type="button">Open the GIF folder</button></div>
+        <div class="city"><select id="gif"></select><button id="add" type="button">Add a GIF</button><input type="file" id="file" accept=".gif,.webp,.png,image/gif,image/webp,image/png" hidden></div>
+        <p class="hint" id="gif-hint" role="status"></p>
+      </div>
+      <fieldset class="row"><legend>GIF size</legend>
+        <div class="three"><label><input type="radio" name="gifsize" value="smooth">Smoother</label><label><input type="radio" name="gifsize" value="balanced">In between</label><label><input type="radio" name="gifsize" value="large">Larger</label></div>
+        <p class="hint">This screen is slow, so a larger picture moves less smoothly.</p>
+      </fieldset>
+      <div class="row"><label class="switch" for="stats"><span>Show time and temperatures under it</span><input type="checkbox" role="switch" id="stats"></label></div>
+    </div>
+    <div class="row">
+      <div class="top"><label for="brightness">Brightness</label><output id="brightness-out"></output></div>
+      <input type="range" id="brightness" min="10" max="100" step="5">
+    </div>
+    <fieldset class="row" data-for="cool_colour">
+      <legend>Colour when cool</legend>
+      <div class="swatches">
+        <label><input type="radio" name="cool" value="sky"><i style="background:rgb(132 206 240)"></i>Sky</label>
+        <label><input type="radio" name="cool" value="mint"><i style="background:rgb(134 217 184)"></i>Mint</label>
+        <label><input type="radio" name="cool" value="lilac"><i style="background:rgb(190 178 242)"></i>Lilac</label>
+        <label><input type="radio" name="cool" value="silver"><i style="background:rgb(190 200 212)"></i>Silver</label>
+      </div>
+    </fieldset>
+    <div class="row">
+      <div class="top"><label for="hot">Turn red at</label><output id="hot-out"></output></div>
+      <input type="range" id="hot" min="60" max="95" step="1" aria-describedby="hot-hint">
+      <p class="hint" id="hot-hint"></p>
+    </div>
+    <div class="row">
+      <div class="top"><label for="city">Weather city</label></div>
+      <div class="city"><input type="text" id="city" autocomplete="off" spellcheck="false" maxlength="60" placeholder="Type a city to show its weather"><button id="find" type="submit">Search</button></div>
+      <ul id="places"></ul>
+      <p class="hint" id="city-hint" role="status" hidden></p>
+    </div>
+    <div class="row"><label class="switch" for="moving"><span>Animations</span><input type="checkbox" role="switch" id="moving"></label></div>
+    <div class="row"><label class="switch" for="flip"><span>Turn the page upside down</span><input type="checkbox" role="switch" id="flip"></label></div>
+  </form>
+  <footer><button id="quit" type="button">Close TRX Screen</button><p id="made">Made by <a href="https://spectraprod.com" target="_blank" rel="noopener noreferrer">Spectra</a></p></footer>
+</main>
+<div id="gone"><h1 id="gone-title"></h1><p id="gone-text"></p></div>
+<script>
+const $=id=>document.getElementById(id), token="__TOKEN__", about=__ABOUT__; let closed=false, timer, typing=false, waiting={}, seen="";
+for(const t of about.themes){const l=document.createElement("label"),i=document.createElement("input"),p=document.createElement("img");i.type="radio";i.name="theme";i.value=t.id;p.alt="";p.onerror=()=>{if((p.tries=(p.tries||0)+1)<5)setTimeout(()=>p.src=p.src,700*p.tries)};p.dataset.theme=t.id;p.width=240;p.height=360;l.append(i,p,t.name);$("themes").append(l);i.onchange=()=>{options(t.id);save(()=>({theme:t.id}))}}
+const options=id=>{const has=(about.themes.find(t=>t.id===id)||{options:[]}).options;document.querySelectorAll("[data-for]").forEach(e=>e.hidden=!has.includes(e.dataset.for))};
+function pictures(s){const key=JSON.stringify([s.cool_colour,s.hot_at,s.gif,s.gif_size,s.gif_stats]);if(key===seen)return;const old=seen&&JSON.parse(seen);seen=key;document.querySelectorAll("[data-theme]").forEach(p=>{const t=about.themes.find(t=>t.id===p.dataset.theme);if(!old||old[1]!==s.hot_at||t.options.length)p.src=`/theme/${encodeURIComponent(t.id)}.png?${encodeURIComponent(key)}`})}
+const api=async(path,body)=>{const r=await fetch(path,{method:body?"POST":"GET",headers:{"X-Token":token,"Content-Type":"application/json"},body:body&&JSON.stringify(body)});if(!r.ok)throw new Error(r.status);return r.json()};
+const paint=el=>el.style.setProperty("--at",(el.value-el.min)/(el.max-el.min)*100+"%");
+function labels(){$("brightness-out").textContent=$("brightness").value+"%";$("hot-out").textContent=$("hot").value+"°C";$("hot-hint").textContent=`Orange starts at ${$("hot").value-5}°C.`;paint($("brightness"));paint($("hot"))}
+function fill(s){$("brightness").value=s.brightness;$("hot").value=s.hot_at;$("flip").checked=s.upside_down;$("moving").checked=s.animations;$("stats").checked=s.gif_stats;for(const [n,v] of [["cool",s.cool_colour],["gifsize",s.gif_size],["theme",s.theme]]){const e=document.querySelector(`[name=${n}][value="${CSS.escape(v)}"]`);if(e)e.checked=true}options(s.theme);pictures(s);if(!typing)$("city").value=s.city;labels()}
+const words={on:["on","Showing on your screen"],busy:["problem","Another app is using the screen. Close it to show this page."],missing:["problem","Screen not found. Check its USB cable."],frozen:["problem","The screen stopped answering. Unplug its USB cable, wait 5 seconds, then plug it back in."],starting:["","Connecting to the screen"]};
+function list(st){const want=st.gifs.join("\n");if($("gif").dataset.list!==want){$("gif").dataset.list=want;$("gif").replaceChildren(...st.gifs.map(g=>new Option(g.replace(/\.[^.]+$/,""),g)))}$("gif").disabled=!st.gifs.length;if(document.activeElement!==$("gif"))$("gif").value=st.settings.gif;if(!busy&&st.note&&$("gif-hint").textContent!==st.note)$("gif-hint").textContent=st.note}
+let busy=false,saved=0;
+function show(st){const now=document.querySelector(`[name=theme][value="${CSS.escape(st.settings.theme)}"]`);if(now&&!now.checked&&Date.now()-saved>2500){now.checked=true;options(st.settings.theme)} // changed from the tray icon
+  list(st);pictures(st.settings);$("restart").disabled=st.status==="starting";let [c,t]=words[st.status];if(st.dropping&&st.status!=="on"){c="problem";t="The screen keeps disconnecting. Try another USB port or cable, then click Restart the screen."}else if(st.calm&&st.status==="on"){c="problem";t="Animations are paused because the screen kept disconnecting. Turn them off and on to try again."}else if(st.broken){c="problem";t="The theme "+st.broken+" has a mistake in it. Look in log.txt."}else if(st.status==="on"&&!st.afterburner){c="problem";t="Open MSI Afterburner to see the processor temperature."}else if(st.status==="on"&&st.weather_error&&!st.weather&&st.settings.city){c="problem";t="No weather yet. Check the internet connection."}$("status").className=c;if($("status").textContent!==t)$("status").textContent=t}
+function gone(title,text){closed=true;document.body.classList.add("closed");$("gone-title").textContent=title;$("gone-text").textContent=text;setTimeout(()=>setInterval(()=>fetch("/hello").then(r=>r.ok&&location.reload()).catch(()=>{}),2000),6000)}
+async function tick(){if(closed)return;if(!document.hidden){try{show(await api("/state"));}catch{if(!closed)gone("TRX Screen is not running","Start it again with its shortcut, then close this window.")}}setTimeout(tick,1000)}
+function film(){if(closed)return;const p=new Image(),next=()=>setTimeout(film,document.hidden?1000:120);p.onload=()=>{$("live").src=p.src;next()};p.onerror=()=>setTimeout(film,1000);p.src="/frame.png?"+Date.now()}
+const save=body=>{saved=Date.now();Object.assign(waiting,body());clearTimeout(timer);timer=setTimeout(()=>{const b=waiting;waiting={};api("/settings",b).then(show).catch(()=>{})},90)};
+async function add(file){if(!file||busy)return;if(file.size>40*1024*1024){$("gif-hint").textContent="This file is too large. The limit is 40 MB.";return}
+  busy=true;$("add").disabled=true;$("gif-hint").textContent="Adding "+file.name;
+  try{const r=await fetch("/gif",{method:"POST",headers:{"X-Token":token,"X-Name":encodeURIComponent(file.name)},body:file});if(!r.ok)throw r.status;const st=await r.json();busy=false;fill(st.settings);show(st)}
+  catch(e){options("gif");$("gif-hint").textContent=e===415?"This file is not a GIF, WebP or PNG.":"Could not add it. Try again.";setTimeout(()=>{busy=false},4000)}
+  $("add").disabled=false;$("file").value=""}
+$("add").onclick=()=>$("file").click();$("file").onchange=()=>add($("file").files[0]);
+$("folder").onclick=()=>api("/folder",{}).catch(()=>{});
+$("gif").onchange=()=>save(()=>({gif:$("gif").value}));
+$("stats").onchange=()=>save(()=>({gif_stats:$("stats").checked}));
+$("moving").onchange=()=>save(()=>({animations:$("moving").checked}));
+document.querySelectorAll("[name=gifsize]").forEach(r=>r.onchange=()=>save(()=>({gif_size:r.value})));
+let over=0;addEventListener("dragover",e=>{e.preventDefault();document.body.classList.add("dropping");clearTimeout(over);over=setTimeout(()=>document.body.classList.remove("dropping"),160)});
+addEventListener("drop",e=>{e.preventDefault();document.body.classList.remove("dropping");add(e.dataTransfer.files[0])});
+$("brightness").oninput=()=>{labels();save(()=>({brightness:+$("brightness").value}))};
+$("hot").oninput=()=>{labels();save(()=>({hot_at:+$("hot").value}))};
+$("flip").onchange=()=>save(()=>({upside_down:$("flip").checked}));
+document.querySelectorAll("[name=cool]").forEach(r=>r.onchange=()=>save(()=>({cool_colour:r.value})));
+const hint=t=>{$("city-hint").textContent=t;$("city-hint").hidden=!t};
+$("city").oninput=()=>{typing=true;hint("")};
+$("f").onsubmit=async e=>{e.preventDefault();const name=$("city").value.trim();$("places").replaceChildren();if(name.length<2)return hint("Type a city name first.");
+  $("find").disabled=true;hint("Searching");
+  try{const {found}=await api("/city",{name});hint(found.length?"":"No city with that name. Check the spelling.");
+    for(const p of found){const b=document.createElement("button"),w=document.createElement("span");b.type="button";b.textContent=p.city+" ";w.textContent=p.where;b.append(w);
+      b.onclick=async()=>{try{const st=await api("/settings",{city:p.city,lat:p.lat,lon:p.lon});typing=false;fill(st.settings);$("places").replaceChildren();hint("Saved.");setTimeout(()=>hint(""),2000)}catch{hint("Could not save. Try again.")}};
+      const li=document.createElement("li");li.append(b);$("places").append(li)}
+  }catch{hint("Could not search. Check the internet connection.")}
+  $("find").disabled=false};
+$("restart").onclick=async()=>{$("restart").disabled=true;try{show(await api("/restart",{}))}catch{}};
+$("quit").onclick=async()=>{try{await api("/quit",{});gone("TRX Screen is closed","Start it again with its shortcut. You can close this window.")}catch{}};
+api("/state").then(st=>{fill(st.settings);show(st);tick();film()}).catch(()=>gone("TRX Screen is not running","Start it again with its shortcut, then close this window."));
+</script>
+</body>
+</html>
