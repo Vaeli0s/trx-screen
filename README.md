@@ -1,6 +1,6 @@
 # TRX Screen: free software for TURZX, Turing Smart Screen and other small USB monitors
 
-Animated themes, live processor and graphics card temperatures, a clock, the weather, your own GIFs and your own page on the cheap 3.5" and 5" USB screens from China. For Windows, free and open source. It replaces the program that came with the screen (UsbMonitor, UsbPCMonitor, TURZX). Made by [Spectra](https://spectraprod.com).
+Animated themes, live processor and graphics card temperatures, a clock, the weather, your own GIFs and your own page on the cheap 3.5", 5" and 7" USB screens from China. For Windows, free and open source. It replaces the program that came with the screen (UsbMonitor, UsbPCMonitor, TURZX). Made by [Spectra](https://spectraprod.com).
 
 ![Six themes on a 3.5 inch USB screen: water tubes, car dashboard, flip clock, campfire, aquarium and terminal](docs/themes.gif)
 
@@ -12,7 +12,7 @@ Animated themes, live processor and graphics card temperatures, a clock, the wea
 - **Dims at night.** You choose the hours and how dark.
 - **24 or 12 hours, °C or °F.**
 - **A tray icon.** Right-click it to switch themes or rotate. Click it for the control window.
-- **Light.** It uses about 1% of the processor.
+- **Light.** It uses under 1% of the processor on the PC it was made on.
 
 ![Some of the colours the themes come in](docs/colours.png)
 
@@ -22,7 +22,7 @@ Animated themes, live processor and graphics card temperatures, a clock, the wea
 
 ![The control window with the page editor: every piece can be dragged, resized and recoloured](docs/window.png)
 
-Choose *Your page* in the window, then drag the pieces on the picture. They snap to the middle and to each other. Temperatures, use and memory can be a number, a ring or a bar. *Save as a file* gives you a small file; send it to a friend, who opens it with *Open a file*. A background picture stays on your PC and is not part of the file.
+Choose *Your page* in the window, then drag the pieces on the picture. They snap to the middle and to each other. Temperatures, use and memory can be a number, a ring or a bar. *Save as a file* gives you a small file; send it to a friend, who opens it with *Open a file*. Your background picture goes into the file too, so choose one you are happy to share.
 
 ## Which screens work?
 
