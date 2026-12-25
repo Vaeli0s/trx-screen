@@ -8,8 +8,10 @@ title: "Screen: "
 
 **USB ID** (Device Manager > your screen under "Ports" > Details > Hardware Ids, for example `VID_1A86&PID_5722`):
 
-**Program it came with:**
+**Program it came with** (UsbMonitor, UsbPCMonitor, TURZX, ...):
 
-**What happens with TRX Screen:**
+**What the window says under the picture, and what is chosen under *Screen*:**
+
+**What happens with TRX Screen** (a photo helps):
 
 **Last lines of `log.txt`, if there is one:**

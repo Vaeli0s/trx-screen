@@ -44,7 +44,7 @@ class Pretend:
         self.boxes += 1
 
     def expected(self, screen, im, turn):
-        return np.rot90(lcd.to_rgb565(screen.fit(im, turn)), -(turn // 90))
+        return np.rot90(screen.pixels(screen.fit(im, turn)), -(turn // 90))
 
 
 class PretendTurzx(Pretend):
@@ -68,6 +68,8 @@ class PretendTurzx(Pretend):
         assert cmd in (109, 110, 121, 197), cmd
         if cmd == 197:
             assert x1 < self.size[0] and y1 < self.size[1]
+            assert len(whole[6:]) % 64 == 0, "only whole USB packets"
+            assert not set(whole[6:]) & set(lcd.COMMANDS), "a colour that looks like a command"
             self.paint(x0, y0, x1, y1, whole[6:])
         elif cmd == 110:
             self.light = 255 - x0
@@ -282,6 +284,14 @@ class AllScreens(unittest.TestCase):
                     lights.append(port.light)
                 self.assertTrue(lights[0] < 10 and 110 < lights[1] < 145 and lights[2] >= 250, lights)
 
+    def test_colours_never_look_like_a_command(self):
+        self.assertFalse(np.isin(lcd.SAFE.view(np.uint8), lcd.COMMANDS).any())
+        n, safe = np.arange(65536), lcd.SAFE.astype(int)
+        self.assertLess((n != safe).mean(), .1)
+        off = [np.abs((n >> a & b) - (safe >> a & b)).max() for a, b in ((11, 31), (5, 63), (0, 31))]
+        self.assertTrue(off[0] <= 1 and off[1] <= 2 and off[2] <= 2, off)  # one step of red, two of green or blue
+        self.assertEqual((safe[0], safe[65535]), (0, 65535))
+
     def test_old_xuanfang_stays_bright(self):
         port = PretendXuanFang()
         port.version = 0x01
@@ -334,9 +344,25 @@ class AllScreens(unittest.TestCase):
             new = old.copy()
             for _ in range(changes):
                 new[r.integers(480), r.integers(320)] = 1
-            for x0, y0, x1, y1 in screens.join(lcd.changed_boxes(old, new), 6000):
+            for x0, y0, x1, y1 in lcd.join(lcd.changed_boxes(old, new), 6000):
                 old[y0:y1 + 1, x0:x1 + 1] = new[y0:y1 + 1, x0:x1 + 1]
             self.assertTrue((old == new).all())
+
+    def test_boxes_are_whole_tiles_on_every_size(self):
+        r = np.random.default_rng(5)
+        for model in (screens.Turzx35, screens.Monitor5, screens.Monitor7):
+            screen = model()
+            w, h = screen.size
+            for changes in (1, 40, 3000):
+                old = np.zeros((h, w), np.uint16)
+                new = old.copy()
+                new[r.integers(h, size=changes), r.integers(w, size=changes)] = 1
+                boxes = screen.boxes(old, new)
+                self.assertLess(len(boxes), 700)
+                for x0, y0, x1, y1 in boxes:
+                    self.assertEqual((x0 % 8, y0 % 8, (x1 + 1) % 8, (y1 + 1) % 8), (0, 0, 0, 0))
+                    old[y0:y1 + 1, x0:x1 + 1] = new[y0:y1 + 1, x0:x1 + 1]
+                self.assertTrue((old == new).all())
 
 
 if __name__ == "__main__":

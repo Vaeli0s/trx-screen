@@ -16,6 +16,7 @@ from serial.tools import list_ports
 
 W, H = 320, 480
 CMD_RESET, CMD_BRIGHTNESS, CMD_ORIENTATION, CMD_PICTURE, CMD_SCREEN_ON = 101, 110, 121, 197, 109
+COMMANDS = (40, 41, 69, 101, 102, 103, 108, 109, 110, 121, 122, 195, 197)  # every command the screen knows
 
 
 class ScreenMissing(Exception):
@@ -40,6 +41,30 @@ def to_rgb565(img):
     return ((a[..., 0] >> 3) << 11 | (a[..., 1] >> 2) << 5 | a[..., 2] >> 3).astype("<u2")
 
 
+def _safe_colours():
+    """For all 65536 colours: itself, or the nearest one when one of its two bytes looks like a command.
+
+    This screen now and then loses a byte. It then reads the pixels that follow as commands, and
+    colours that spell "restart" or "a picture is coming" made it restart or freeze until it was
+    unplugged. Found by the lcdd project: https://github.com/petrkutalek/lcdd (docs/QUIRKS.md).
+    """
+    n = np.arange(65536)
+    bad = np.isin(n >> 8, COMMANDS) | np.isin(n & 255, COMMANDS)
+    out, left = n.copy(), n[bad]
+    steps = [(r, g, b) for r in range(-1, 2) for g in range(-2, 3) for b in range(-2, 3)]
+    for r, g, b in sorted(steps, key=lambda s: 19 * s[0] ** 2 + 9 * s[1] ** 2 + 7 * s[2] ** 2):  # what the eye notices least
+        red, green, blue = (left >> 11) + r, (left >> 5 & 63) + g, (left & 31) + b
+        fits = (red >= 0) & (red < 32) & (green >= 0) & (green < 64) & (blue >= 0) & (blue < 32)
+        new = np.where(fits, red << 11 | green << 5 | blue, 0) & 65535
+        fits &= ~bad[new]
+        out[left[fits]] = new[fits]
+        left = left[~fits]
+    return out.astype("<u2")
+
+
+SAFE = _safe_colours()
+
+
 def changed_boxes(old, new, tile=8):
     """Boxes around what changed, always made of whole 8 x 8 tiles.
 
@@ -49,7 +74,10 @@ def changed_boxes(old, new, tile=8):
     diff = old != new
     if diff.ndim == 3:
         diff = diff.any(axis=2)
-    rows, cols = diff.shape[0] // tile, diff.shape[1] // tile
+    h, w = diff.shape
+    rows, cols = -(-h // tile), -(-w // tile)
+    if h % tile or w % tile:
+        diff = np.pad(diff, ((0, rows * tile - h), (0, cols * tile - w)))
     grid = diff.reshape(rows, tile, cols, tile).any(axis=(1, 3))
     boxes, above = [], {}
     for r in range(rows):
@@ -63,7 +91,33 @@ def changed_boxes(old, new, tile=8):
                     boxes.remove((span[0] * tile, top * tile, (span[1] + 1) * tile - 1, r * tile - 1))
                 boxes.append((span[0] * tile, top * tile, (span[1] + 1) * tile - 1, (r + 1) * tile - 1))
         above = here
-    return boxes
+    return [(x0, y0, min(x1, w - 1), min(y1, h - 1)) for x0, y0, x1, y1 in boxes]
+
+
+def join(boxes, cost, pixel=2):
+    """Put boxes together as long as sending the extra pixels is cheaper than sending one more box."""
+    b = np.array(boxes, np.int64).reshape(-1, 4)
+    if len(b) < 2:
+        return boxes
+
+    def area(b):
+        return (b[..., 2] - b[..., 0] + 1) * (b[..., 3] - b[..., 1] + 1) * pixel
+
+    def around(one, others):
+        return np.concatenate([np.minimum(one[..., :2], others[..., :2]), np.maximum(one[..., 2:], others[..., 2:])], -1)
+
+    size = area(b)
+    gain = size[:, None] + size[None] + cost - area(around(b[:, None], b[None]))
+    np.fill_diagonal(gain, -1)
+    while True:
+        i, j = divmod(int(gain.argmax()), len(b))
+        if gain[i, j] <= 0:
+            return [tuple(map(int, x)) for x in b[size > 0]]
+        b[i], size[j], gain[j], gain[:, j] = around(b[i], b[j]), 0, -1, -1
+        size[i] = area(b[i])
+        row = np.where(size > 0, size + size[i] + cost - area(around(b[i], b)), -1)
+        row[i] = -1
+        gain[i], gain[:, i] = row, row
 
 
 class Screen:
@@ -185,8 +239,16 @@ class Screen:
 
     # --- what differs from one kind of screen to the next ----------------------------------
 
-    pixels = staticmethod(to_rgb565)
-    boxes = staticmethod(changed_boxes)
+    box_cost = 256  # what one more box costs, counted in bytes; boxes are joined when that is cheaper
+
+    def boxes(self, old, new):
+        boxes = changed_boxes(old, new)
+        if len(boxes) > 250:  # so many small changes: fewer and larger ones are quicker to find and to send
+            boxes = changed_boxes(old, new, 32)
+        return join(boxes, self.box_cost)
+
+    def pixels(self, img):
+        return SAFE[to_rgb565(img)]
 
     def first_boxes(self):
         w, h = self.size

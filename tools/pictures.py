@@ -16,17 +16,19 @@ os.environ["TRX_FONTS"] = "bundled"
 from PIL import Image  # noqa: E402
 
 import themes  # noqa: E402
+from trx import pages  # noqa: E402
 from trx.draw import round_mask  # noqa: E402
 from trx.scene import Scene, heat_zone  # noqa: E402
 
-SETTINGS = {"cool_colour": "sky", "hot_at": 85, "city": "Paris", "gif": "planet.gif", "gif_size": "balanced", "gif_stats": True, "turn": 0}
+SETTINGS = {"colours": {}, "unit": "c", "clock": "24", "hot_at": 85, "city": "Paris", "gif": "planet.gif", "gif_size": "balanced",
+            "gif_stats": True, "turn": 0, "pages": pages.start()}
 EVERY = 0.1  # seconds between pictures
 
 
-def play(name, seconds=6.0, warm_up=120.0, turn=0):
+def play(name, seconds=6.0, warm_up=120.0, turn=0, colour=None):
     """Pictures of one theme with made-up readings, across a full minute so clocks turn over."""
-    settings = dict(SETTINGS, turn=turn)
-    theme, scene, out = themes.load_all()[name](settings), Scene(settings), []
+    settings = dict(SETTINGS, turn=turn, colours={name: colour} if colour else {})
+    theme, scene, out = themes.make(name, themes.load_all()[name], settings), Scene(settings), []
     if hasattr(theme, "loader"):
         theme.loader.join()
     start = dt.datetime(2026, 1, 9, 10, 9, 58) - dt.timedelta(seconds=warm_up)
@@ -52,7 +54,18 @@ def main():
         return
     film_strip("themes.gif", 0, 6, 150, 225)
     film_strip("themes-wide.gif", 90, 3, 314, 209)
+    colours()
     play("gif", .2)[-1].save(os.path.join(ROOT, "docs", "gif-theme.png"))
+
+
+def colours(w=150, h=225, gap=14):
+    """Some of the colours the themes come in."""
+    chosen = (("tubes", 1), ("dashboard", 1), ("flip", 1), ("campfire", 1), ("aquarium", 2), ("terminal", 1))
+    sheet, mask, all_themes = Image.new("RGB", (6 * (w + gap) + gap, h + 2 * gap), (236, 239, 243)), round_mask(w, h, 9), themes.load_all()
+    for k, (name, n) in enumerate(chosen):
+        page = play(name, 1.5, turn=0, colour=list(all_themes[name].colours)[n])[-1]
+        sheet.paste(page.resize((w, h), Image.LANCZOS), (gap + k * (w + gap), gap), mask)
+    sheet.save(os.path.join(ROOT, "docs", "colours.png"), optimize=True)
 
 
 def film_strip(file, turn, columns, w, h, gap=14):

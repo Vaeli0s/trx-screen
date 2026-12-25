@@ -1,37 +1,53 @@
-# TRX Screen
+# TRX Screen: free software for TURZX, Turing Smart Screen and other small USB monitors
 
-Animated themes, live temperatures and your own GIFs on the small 3.5" USB screens sold as **TURZX** or **Turing Smart Screen**. Free, open source, and it replaces the program that came with the screen. Made by [Spectra](https://spectraprod.com).
+Animated themes, live processor and graphics card temperatures, a clock, the weather, your own GIFs and your own page on the cheap 3.5" and 5" USB screens from China. For Windows, free and open source. It replaces the program that came with the screen (UsbMonitor, UsbPCMonitor, TURZX). Made by [Spectra](https://spectraprod.com).
 
-![Six themes: water tubes, car dashboard, flip clock, campfire, aquarium and terminal](docs/themes.gif)
+![Six themes on a 3.5 inch USB screen: water tubes, car dashboard, flip clock, campfire, aquarium and terminal](docs/themes.gif)
 
 - **Six animated themes.** The campfire grows as your processor heats up, and it rains there when it rains outside. The fish swim faster when your PC works harder. The flip clock really flips.
+- **Your own page.** Drag the clock, temperatures, weather and text where you want them. Pick sizes, colours and a background picture, and save the page as a file to share.
 - **Your own GIF.** Drop it on the window. GIF, moving WebP and moving PNG files work.
+- **Colours.** Every theme comes in 4 or 5 of them.
 - **Upright or on its side.** Click *Rotate* until it is right for your desk. Every theme has its own wide layout.
+- **Dims at night.** You choose the hours and how dark.
+- **24 or 12 hours, °C or °F.**
 - **A tray icon.** Right-click it to switch themes or rotate. Click it for the control window.
-- **A simple control window.** Pick a theme, brightness, the temperature that turns numbers red, and your city for the weather.
-- **Light.** It uses under 1% of the processor and about 75 MB of memory on the PC it was made on.
-- **Themes are small Python files.** [Make your own](#make-your-own-theme).
+- **Light.** It uses about 1% of the processor.
+
+![Some of the colours the themes come in](docs/colours.png)
 
 ![The same six themes on a screen that lies on its side](docs/themes-wide.gif)
 
-## Does it work with my screen?
+## Make your own page
+
+![The control window with the page editor: every piece can be dragged, resized and recoloured](docs/window.png)
+
+Choose *Your page* in the window, then drag the pieces on the picture. They snap to the middle and to each other. Temperatures, use and memory can be a number, a ring or a bar. *Save as a file* gives you a small file; send it to a friend, who opens it with *Open a file*. A background picture stays on your PC and is not part of the file.
+
+## Which screens work?
+
+Many shops sell the same few screens under their own names, so the **USB ID** counts, not the brand on the box. TRX Screen finds yours by itself.
 
 | Screen | USB ID | Status |
 |---|---|---|
-| 3.5" TURZX / Turing, 320 × 480 | `1A86:5722` | Works, tested on a real one |
-| Any other model | | Not supported yet |
+| 3.5" TURZX / Turing Smart Screen, serial number `USB35INCHIPSV2` | `1A86:5722` | Tested on a real one |
+| 3.5", 5" and 7" screens sold with UsbMonitor or UsbPCMonitor | `1A86:5722` | Built in, looking for testers |
+| 3.5" XuanFang, with or without lights at the back | `1A86:5722`, serial number `2017-2-25` | Built in, looking for testers |
+| 5" TURZX / Turing Smart Screen | `1A86:CA21`, `0525:A4A7`, `1D6B:0106` or `1D6B:0121` | Built in, looking for testers |
+| 3.5" Kipye Qiye Smart Display | `454D:4E41` | Built in, looking for testers |
+| 3.5" WeAct Studio Display FS | `1A86:FE0C` | Built in, looking for testers |
 
-This is the first version, and it has only been tested on one screen. If it misbehaves on yours, [please tell us](../../issues/new/choose).
+*Looking for testers* means: written from what the [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) project found out, and tested with a pretend screen, but never on a real one. If you have one, [tell us how it goes](../../issues/new/choose). It helps everyone who owns the same screen.
 
-**To find your USB ID:** open Device Manager, look under *Ports (COM & LPT)*, open your screen, then *Details* > *Hardware Ids*.
+**Not supported:** TURZX screens with a USB ID that starts with `1CBE`, the round 2.1" and 2.8", the 8", 8.8", 9.2" and 12.3" models, AX206 picture frames, Waveshare screens and screens that came with SmartMonitor. For the other TURZX sizes, try [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python). A screen with an HDMI plug is a normal monitor and needs no program like this.
 
-If yours is a different model, try [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python), which supports many more of them. You can also [tell us about it](../../issues/new/choose), whether it works or not.
+**To find your USB ID:** open Device Manager, look under *Ports (COM & LPT)*, open your screen, then *Details* > *Hardware Ids*. `VID_1A86&PID_5722` means `1A86:5722`.
 
 ## Install
 
 You need Windows 10 or 11 and [Python 3.10 or newer](https://www.python.org/downloads/).
 
-1. Download this project (green **Code** button > **Download ZIP**) and unzip it where you want to keep it.
+1. Download the [latest version](../../releases/latest) (*Source code (zip)*) and unzip it where you want to keep it.
 2. Close the program that came with the screen. Only one program can use the screen at a time.
 3. Open `install.bat`. It makes a desktop shortcut and asks if the app should start with Windows.
 
@@ -43,7 +59,7 @@ You need Windows 10 or 11 and [Python 3.10 or newer](https://www.python.org/down
 
 ![The GIF theme with its sample planet](docs/gif-theme.png)
 
-These screens are slow. This one takes about 155 KB a second, and one full picture is 300 KB, so a full-screen video is not possible. The app only sends the parts that change, then picks a size your GIF can play at.
+These screens are slow. The 3.5" TURZX takes about 155 KB a second, and one full picture is 300 KB, so a full-screen video is not possible. The app only sends the parts that change, then picks a size your GIF can play at.
 
 - Pixel art and GIFs with a still background look best.
 - Film clips, where everything moves, end up small or slow.
@@ -93,17 +109,31 @@ New themes are welcome as pull requests. Please draw everything yourself or use 
 | "Another app is using the screen" | Close the program that came with it. It may start with Windows. |
 | Stripes or a half picture | Click *Restart the screen* in the window. |
 | "The screen stopped answering" | Unplug its USB cable, wait 5 seconds, plug it back in. If it keeps happening, turn off *Animations* and please send us `log.txt`. |
+| The screen is not found, or the picture is wrong | Choose your screen by hand in the window, under *Screen*. |
+
+## Questions
+
+**Is this an alternative to the TURZX program or UsbMonitor.exe?** Yes. You do not need the program from the shop, its download page or its driver disc.
+
+**Does it work without AIDA64?** Yes. It reads your PC by itself, with MSI Afterburner for the processor temperature.
+
+**Does it work on Linux or a Mac?** Not yet, only Windows. [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) does.
+
+**Can I use my old TURZX themes?** No, they are made for another program. *Your page* and the GIF theme get you close.
+
+**Why does my screen freeze or restart with other programs?** The 3.5" TURZX sometimes loses a byte. It then reads the colours of the picture as commands, and one of them means "restart". TRX Screen never sends a colour that looks like a command; it sends the nearest one instead. The [lcdd](https://github.com/petrkutalek/lcdd) project found this out.
 
 ## How it works
 
-`app.py` runs everything and serves the window on your own PC only (`127.0.0.1`). It reads your sensors once a second, asks the theme for a picture, and `trx/lcd.py` sends the parts that changed. The only thing that goes online is the weather: your city name when you search for it, and its position to [Open-Meteo](https://open-meteo.com/) every 20 minutes. No city, no connection.
+`app.py` runs everything and serves the window on your own PC only (`127.0.0.1`). It reads your sensors once a second, asks the theme for a picture, and `trx/lcd.py` sends the parts that changed. [`trx/screens.py`](trx/screens.py) holds the other kinds of screens and says how to add one. The only thing that goes online is the weather: your city name when you search for it, and its position to [Open-Meteo](https://open-meteo.com/) every 20 minutes. No city, no connection.
 
 Run the tests with `python -m unittest discover tests`. No screen needed.
 
 ## Thanks and licence
 
 - [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) by Matthieu Houdebine and contributors worked out how these screens talk. This project would not exist without it.
+- [lcdd](https://github.com/petrkutalek/lcdd) by Petr Kutalek described the weak spots of the 3.5" screen in detail.
 - The font is [Urbanist](https://github.com/coreyhu/Urbanist), under the [SIL Open Font License](assets/fonts/Urbanist-OFL.txt).
 - Weather data by [Open-Meteo](https://open-meteo.com/), CC BY 4.0.
 
-Copyright © 2026 [Spectra](https://spectraprod.com). TRX Screen is free software under the [GNU General Public License v3.0](LICENSE). It is not made by or connected to TURZX, Turing or MSI.
+Copyright © 2026 [Spectra](https://spectraprod.com). TRX Screen is free software under the [GNU General Public License v3.0](LICENSE). It is not made by or connected to TURZX, Turing, XuanFang, Kipye, WeAct or MSI.

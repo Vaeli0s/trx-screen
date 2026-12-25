@@ -71,7 +71,7 @@ class Sending(unittest.TestCase):
                 size = (x1 - x0 + 1) * (y1 - y0 + 1) * 2
                 page[y0:y1 + 1, x0:x1 + 1] = np.frombuffer(port.data[i + 6:i + 6 + size], "<u2").reshape(y1 - y0 + 1, x1 - x0 + 1)
                 i += 6 + size
-            self.assertTrue((page == lcd.to_rgb565(im)).all())
+            self.assertTrue((page == screen.pixels(im)).all())
 
 
 class DroppingOut(unittest.TestCase):

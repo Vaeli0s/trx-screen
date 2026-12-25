@@ -33,37 +33,11 @@ class Plain(Screen):
     def first_boxes(self):
         return [(0, 0, self.size[0] - 1, self.size[1] - 1)]
 
-    def boxes(self, old, new):
-        return join(lcd.changed_boxes(old, new), self.box_cost)
+    def pixels(self, img):
+        return lcd.to_rgb565(img)
 
     def start(self):
         """Say hello and set the screen upright."""
-
-
-def join(boxes, cost, pixel=2):
-    """Put boxes together as long as sending the extra pixels is cheaper than sending one more box."""
-    boxes = list(boxes)
-    if len(boxes) > 60:  # so many small changes: one large box is quicker to find and to send
-        a = np.array(boxes)
-        return [(int(a[:, 0].min()), int(a[:, 1].min()), int(a[:, 2].max()), int(a[:, 3].max()))]
-
-    def area(b):
-        return (b[2] - b[0] + 1) * (b[3] - b[1] + 1) * pixel
-
-    while len(boxes) > 1:
-        best = None
-        for i, a in enumerate(boxes):
-            for j in range(i + 1, len(boxes)):
-                b = boxes[j]
-                both = min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])
-                gain = area(a) + area(b) + cost - area(both)
-                if gain > 0 and (best is None or gain > best[0]):
-                    best = gain, i, j, both
-        if best is None:
-            return boxes
-        _, i, j, both = best
-        boxes = [b for k, b in enumerate(boxes) if k not in (i, j)] + [both]
-    return boxes
 
 
 class Monitor5(Screen):
