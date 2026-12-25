@@ -74,7 +74,8 @@ class Theme:
             wide, tall = (wide - SIDE, tall) if scene.wide else (wide, tall - STRIP)
         if self.clip:
             frame = self.frame(scene)
-            im.paste(frame, ((wide - frame.width) // 2, (tall - frame.height) // 2))
+            # on the 8 x 8 grid of the screen, or every picture costs a third more to send
+            im.paste(frame, ((wide - frame.width) // 16 * 8, (tall - frame.height) // 16 * 8))
         else:
             text(d, (wide // 2, tall // 2), self.message, "medium", 19, soft, "ms")
         hot = (206, 52, 40) if light else (255, 132, 112)

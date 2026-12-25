@@ -184,7 +184,7 @@ class Gifs(unittest.TestCase):
     def test_sample_plays(self):
         path = os.path.join(app.GIFS, "planet.gif")
         clip = gifs.open_clip(path, (320, 348), 7)
-        self.assertEqual((clip.size, len(clip.frames)), ((320, 320), 72))  # large, and not one picture left out
+        self.assertEqual((clip.size, len(clip.frames)), ((320, 320), 144))  # large, and not one picture left out
         self.assertGreater(clip.fps, 8)
 
     def test_a_heavy_gif_keeps_an_even_step(self):
@@ -209,7 +209,7 @@ class Gifs(unittest.TestCase):
             scene.step(dt.datetime(2026, 1, 1), wait, True)
             theme.draw(scene)
             seen.append(theme.at)
-        self.assertTrue(all((b - a) % 72 <= 1 for a, b in zip(seen, seen[1:])))
+        self.assertTrue(all((b - a) % 144 <= 1 for a, b in zip(seen, seen[1:])))
         self.assertGreater(seen[-1], 30)
 
     def test_bad_files_are_refused(self):

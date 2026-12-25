@@ -8,7 +8,7 @@ import os
 import numpy as np
 from PIL import Image
 
-N, FRAMES, WAIT = 80, 72, 120  # grid, pictures in one turn, milliseconds for each
+N, FRAMES, WAIT = 80, 144, 110  # grid, pictures in one turn, milliseconds for each
 SPACE = (18, 20, 38)
 SEA, SEA_DARK, LAND, LAND_DARK = (72, 156, 222), (44, 104, 176), (124, 204, 122), (70, 148, 104)
 ICE, ICE_DARK, MOON, MOON_DARK = (240, 246, 250), (176, 194, 220), (222, 220, 226), (150, 148, 170)
@@ -55,7 +55,7 @@ def main():
         k = 2 * np.pi * i / FRAMES
         g, inside = planet(-k)
         for sx, sy, start in stars:
-            g[sy, sx] = (236, 238, 255) if (i + start) % FRAMES > 9 else (92, 96, 140)
+            g[sy, sx] = (236, 238, 255) if (i + start) % FRAMES > 18 else (92, 96, 140)
         mx, my, front = C + 36 * np.cos(k), C + 10 * np.sin(k), np.sin(k) > 0  # a moon that passes behind the planet
         yy, xx = np.mgrid[0:N, 0:N]
         moon = np.hypot(xx - round(mx), yy - round(my)) <= 3.3
@@ -64,7 +64,7 @@ def main():
         g[moon] = MOON
         g[moon & (xx - round(mx) + yy - round(my) > 1)] = MOON_DARK
         frames.append(Image.fromarray(g))
-    colours = Image.fromarray(np.concatenate([np.asarray(f) for f in frames[::9]])).quantize(32, Image.Quantize.MAXCOVERAGE)
+    colours = Image.fromarray(np.concatenate([np.asarray(f) for f in frames[::18]])).quantize(32, Image.Quantize.MAXCOVERAGE)
     small = [f.quantize(palette=colours, dither=Image.Dither.NONE) for f in frames]
     path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "gifs", "planet.gif")
     small[0].save(path, save_all=True, append_images=small[1:], duration=WAIT, loop=0, optimize=True)

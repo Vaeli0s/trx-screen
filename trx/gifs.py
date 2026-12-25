@@ -11,7 +11,7 @@ import threading
 import numpy as np
 from PIL import Image, ImageSequence
 
-from .lcd import changed_boxes, to_rgb565
+from .lcd import Screen, to_rgb565
 
 KINDS = {"GIF": ".gif", "WEBP": ".webp", "PNG": ".png"}  # moving WebP and PNG files work too
 SPEED = 112 * 1024  # under what the app allows itself, so there is room for the clock and numbers
@@ -49,11 +49,11 @@ def _calm(frames):
 
 
 def _bytes(frames, stride):
-    """Average number of bytes to go from one shown picture to the next."""
+    """Bytes to go from one shown picture to the next, enough for 9 out of 10 of them."""
     n = len(frames)
     if n < 2:
         return 1.0
-    small = {}
+    small, screen = {}, Screen()
 
     def get(i):
         if i not in small:
@@ -65,9 +65,8 @@ def _bytes(frames, stride):
         return small[i]
 
     picks = sorted({int(i) for i in np.linspace(0, n - 1, min(n, 40))})
-    total = sum((b[2] - b[0] + 1) * (b[3] - b[1] + 1) * 2 + 6
-                for i in picks for b in changed_boxes(get(i), get((i + stride) % n)))
-    return max(1.0, total / len(picks))
+    sizes = [sum((x1 - x0 + 1) * (y1 - y0 + 1) * 2 + 6 for x0, y0, x1, y1 in screen.boxes(get(i), get((i + stride) % n))) for i in picks]
+    return max(1.0, float(np.percentile(sizes, 90)))
 
 
 def _plan(frames, own):
@@ -131,8 +130,8 @@ def _open(path, room, want):
     want = min(own, want)
     if fps < want:
         k = max(math.sqrt(fps / want), 96 / max(pictures[0].size))
-        sharp = fit >= 2 and round(fit * k) >= 1  # pixel art only looks right at whole sizes
-        scale = round(fit * k) / fit if sharp else k
+        sharp = fit >= 2 and fit * k >= .65  # pixel art only looks right at whole sizes
+        scale = math.floor(fit * k + .35) / fit if sharp else k
         if scale < 1:
             frames = _calm([flat(p.resize((max(1, round(p.width * scale)), max(1, round(p.height * scale))),
                                           Image.NEAREST if sharp else Image.LANCZOS)) for p in pictures])
