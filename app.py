@@ -27,7 +27,7 @@ import serial
 from PIL import Image, ImageDraw
 
 import themes
-from trx import VERSION, gifs, lcd, pages, screens, weather
+from trx import SUPPORT, VERSION, gifs, lcd, pages, screens, weather
 from trx.draw import H, W, text
 from trx.places import DATA, GIFS, ROOT, prepare
 from trx.scene import PARTS, Scene, heat_zone, is_wide
@@ -357,7 +357,7 @@ def make_handler(app, close, token):
         "themes": [{"id": k, "name": t.name, "options": getattr(t, "options", ()), "colours": [(c, *v) for c, v in getattr(t, "colours", {}).items()],
                     "parts": [(p, PARTS[p], p not in getattr(t, "extra", ())) for p in getattr(t, "parts", ()) if p in PARTS]} for k, t in THEMES.items()],
         "screens": [(k, m.name) for k, m in screens.MODELS.items()],
-        "version": VERSION, "kinds": pages.KINDS, "readings": pages.READINGS, "looks": pages.LOOKS, "most": pages.MOST, "start": pages.START,
+        "version": VERSION, "support": SUPPORT, "kinds": pages.KINDS, "readings": pages.READINGS, "looks": pages.LOOKS, "most": pages.MOST, "start": pages.START,
     }).replace("<", "\\u003c")
 
     class Handler(BaseHTTPRequestHandler):

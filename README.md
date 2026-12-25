@@ -135,6 +135,10 @@ New themes are welcome as pull requests. Please draw everything yourself or use 
 
 Run the tests with `python -m unittest discover tests`. No screen needed. `python tools/build.py` makes the installer.
 
+## Suggest a change or a new theme
+
+Press *Support* in the window, or write to [hello@spectraprod.com](mailto:hello@spectraprod.com). For a screen that does not work, [open an issue](https://github.com/Vaeli0s/trx-screen/issues) so others can find the answer.
+
 ## Thanks and licence
 
 - [turing-smart-screen-python](https://github.com/mathoudebine/turing-smart-screen-python) by Matthieu Houdebine and contributors worked out how these screens talk. This project would not exist without it.

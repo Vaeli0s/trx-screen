@@ -28,6 +28,10 @@ aside{background:var(--panel);display:flex;flex-direction:column;align-items:cen
 main{padding:30px 28px 26px;display:flex;flex-direction:column;max-width:600px}
 h1{font-size:21px;line-height:1.2;margin:0 0 24px;font-weight:650;letter-spacing:-.01em}
 form{display:contents}
+.head{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:0 0 24px} .head h1{margin:0} #help[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+#support{margin:0 0 24px;padding:16px;border-radius:12px;background:var(--panel)} #support .three{grid-template-columns:1fr 1fr;margin:0 0 14px;background:var(--paper)}
+textarea{display:block;width:100%;box-sizing:border-box;min-height:104px;resize:vertical;font:inherit;color:inherit;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper)} textarea:hover{border-color:var(--soft)} textarea::placeholder{color:var(--soft);opacity:1}
+.go{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px} .go a{padding:8px 14px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font-weight:600;text-decoration:none;transition:background .16s,border-color .16s} .go a:hover{background:var(--track);border-color:var(--soft)} .go a.first{background:var(--ink);border-color:var(--ink);color:var(--paper)} .go a.first:hover{background:oklch(34% .02 262)}
 .row{margin:0 0 24px;padding:0;border:0;min-width:0}
 .top{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:9px}
 label,legend,.name{font-weight:600;padding:0}
@@ -99,7 +103,14 @@ footer{margin-top:auto;padding-top:20px;border-top:1px solid var(--line);display
   <p id="again">Looks wrong? <button id="restart" type="button">Restart the screen</button></p>
 </aside>
 <main>
-  <h1>TRX Screen</h1>
+  <div class="head"><h1>TRX Screen</h1><button id="help" type="button" aria-expanded="false" aria-controls="support">Support</button></div>
+  <section id="support" aria-label="Support" hidden>
+    <div class="three"><label><input type="radio" name="about" value="change" checked>Suggest a change</label><label><input type="radio" name="about" value="theme">Ask for a new theme</label></div>
+    <textarea id="wish" maxlength="1000" aria-label="Your message"></textarea>
+    <div class="go"><a class="first" id="mail" href="#">Open in my mail app</a><a id="gmail" href="#" target="_blank" rel="noopener noreferrer">Open in Gmail</a></div>
+    <p class="hint">It goes to <b id="address"></b> <button class="plain" id="copy" type="button">Copy the address</button></p>
+    <p class="hint" id="support-hint" role="status"></p>
+  </section>
   <form id="f">
     <fieldset class="row"><legend>Theme</legend><div class="themes" id="themes"></div></fieldset>
     <div data-for="gif">
@@ -192,14 +203,29 @@ function labels(){$("brightness-out").textContent=$("brightness").value+"%";cons
 function fill(s){$("brightness").value=s.brightness;$("hot").value=s.hot_at;$("moving").checked=s.animations;$("night").checked=s.night;$("night-from").value=s.night_from;$("night-to").value=s.night_to;$("dim").value=s.night_brightness;$("model").value=s.screen;colours={...s.colours};shown={...s.show};for(const [n,v] of [["unit",s.unit],["clock",s.clock],["gifsize",s.gif_size],["theme",s.theme]]){const e=fits(n,v);if(e)e.checked=true}options(s.theme);if(!typing)$("city").value=s.city;labels()}
 const words={on:["on","Showing on your screen"],busy:["problem","Another app is using the screen. Close it to show this page."],missing:["problem","Screen not found. Check its USB cable, or choose your screen in the list."],frozen:["problem","The screen stopped answering. Unplug its USB cable, wait 5 seconds, then plug it back in."],starting:["","Connecting to the screen"]};
 function list(st){const want=st.gifs.join("\n");if($("gif").dataset.list!==want){$("gif").dataset.list=want;$("gif").replaceChildren(...st.gifs.map(g=>new Option(g.replace(/\.[^.]+$/,""),g)))}$("gif").disabled=!st.gifs.length;if(document.activeElement!==$("gif"))$("gif").value=st.settings.gif;if(!busy&&st.note&&$("gif-hint").textContent!==st.note)$("gif-hint").textContent=st.note}
-let busy=false,saved=0,turn=0,spins=0;
+let model="",busy=false,saved=0,turn=0,spins=0;
 function face(t){turn=t;$("way").textContent={0:"Upright",90:"On its side",180:"Upside down",270:"On its other side"}[t]}
 function show(st){const now=fits("theme",st.settings.theme);if(now&&!now.checked&&Date.now()-saved>2500){now.checked=true;options(st.settings.theme)} // changed from the tray icon
   if(Date.now()-saved>2500||!$("way").textContent)face(st.settings.turn);
-  list(st);pictures(st);fresh(st);$("model-hint").textContent=st.settings.screen==="auto"&&st.status==="on"&&st.screen?`Found: ${st.screen}`:"Choose it by hand only if it is not found or the picture is wrong.";$("restart").disabled=st.status==="starting";let [c,t]=words[st.status];if(st.dropping&&st.status!=="on"){c="problem";t="The screen keeps disconnecting. Try another USB port or cable, then click Restart the screen."}else if(st.calm&&st.status==="on"){c="problem";t="Animations are paused because the screen kept disconnecting. Turn them off and on to try again."}else if(st.broken){c="problem";t="The theme "+st.broken+" has a mistake in it. Look in log.txt."}else if(st.status==="on"&&!st.afterburner&&showing(st.settings.theme,"cpu")){c="problem";t="Open MSI Afterburner to see the processor temperature."}else if(st.status==="on"&&st.weather_error&&!st.weather&&st.settings.city){c="problem";t="No weather yet. Check the internet connection."}$("status").className=c;if($("status").textContent!==t)$("status").textContent=t}
+  model=st.screen||"";list(st);pictures(st);fresh(st);$("model-hint").textContent=st.settings.screen==="auto"&&st.status==="on"&&st.screen?`Found: ${st.screen}`:"Choose it by hand only if it is not found or the picture is wrong.";$("restart").disabled=st.status==="starting";let [c,t]=words[st.status];if(st.dropping&&st.status!=="on"){c="problem";t="The screen keeps disconnecting. Try another USB port or cable, then click Restart the screen."}else if(st.calm&&st.status==="on"){c="problem";t="Animations are paused because the screen kept disconnecting. Turn them off and on to try again."}else if(st.broken){c="problem";t="The theme "+st.broken+" has a mistake in it. Look in log.txt."}else if(st.status==="on"&&!st.afterburner&&showing(st.settings.theme,"cpu")){c="problem";t="Open MSI Afterburner to see the processor temperature."}else if(st.status==="on"&&st.weather_error&&!st.weather&&st.settings.city){c="problem";t="No weather yet. Check the internet connection."}$("status").className=c;if($("status").textContent!==t)$("status").textContent=t}
 function gone(title,text){closed=true;document.body.classList.add("closed");$("gone-title").textContent=title;$("gone-text").textContent=text;setTimeout(()=>setInterval(()=>fetch("/hello").then(r=>r.ok&&location.reload()).catch(()=>{}),2000),6000)}
 async function tick(){if(closed)return;if(!document.hidden){try{show(await api("/state"));}catch{if(!closed)gone("TRX Screen is not running","Start it again with its shortcut, then close this window.")}}setTimeout(tick,1000)}
 let filming,soon=false,lastPicture="";
+$("address").textContent=about.support;
+const calmHint=()=>$("support-hint").textContent="The version, your theme and your screen model are added. Nothing is sent before you press Send in the email.";
+function letter(){ // both links always hold what is written now
+  const wish=fits("about","theme").checked,text=$("wish").value.trim().replace(/\n/g,"\r\n"),id=theme(),name=(about.themes.find(t=>t.id===id)||{}).name;
+  $("wish").placeholder=wish?"What should it look like, and what should it show?":"What should be different?";
+  const subject="TRX Screen: "+(wish?"a new theme":"a suggestion"),end=`\r\n\r\n--\r\nTRX Screen ${about.version}, theme ${name}, screen ${model||"not found"}`,link=body=>`mailto:${about.support}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body+end)}`;
+  $("mail").href=link(text);$("mail").dataset.long="";
+  if($("mail").href.length>1900){$("mail").href=link("");$("mail").dataset.long="1"} // Windows does not pass longer ones on
+  $("gmail").href=`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(about.support)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(text+end)}`}
+$("help").onclick=()=>{const open=$("support").hidden;$("support").hidden=!open;$("help").setAttribute("aria-expanded",open);if(open){calmHint();letter();$("wish").focus()}};
+$("wish").oninput=letter;document.querySelectorAll("[name=about]").forEach(e=>e.onchange=()=>{letter();$("wish").focus()});
+const copy=async(text,done)=>{try{await navigator.clipboard.writeText(text);$("support-hint").textContent=done}catch{$("support-hint").textContent="Could not copy. Select the text and press Ctrl+C."}};
+$("mail").onclick=()=>{letter();if($("mail").dataset.long)copy($("wish").value.trim(),"Your text is long, so it was copied. Paste it in the email with Ctrl+V.");else $("support-hint").textContent="Nothing opened? Try Gmail, or copy the address."};
+$("gmail").onclick=letter;
+$("copy").onclick=()=>copy(about.support,"Address copied.");
 async function film(){if(closed)return;soon=false;let wait=document.hidden?1000:120;
   try{const mine=theme()==="mine"&&page,r=await fetch(mine?"/page":"/frame.png",mine?{method:"POST",headers:{"X-Token":token,"Content-Type":"application/json"},body:JSON.stringify({pages:page,turn})}:{});if(!r.ok)throw r.status;
     const boxes=mine?JSON.parse(r.headers.get("X-Boxes")):null,src=URL.createObjectURL(await r.blob()),p=new Image();p.src=src;await p.decode();
