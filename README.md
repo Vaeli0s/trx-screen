@@ -8,7 +8,7 @@ Animated themes, live processor and graphics card (CPU and GPU) use and temperat
 
 - **Seven animated themes.** All of them show how busy and how hot your processor and graphics card are. The campfire grows as your processor heats up, and it rains there when it rains outside. The fish swim faster when your PC works harder. The flip clock really flips.
 - **All the numbers.** The *Stats* theme adds speed in GHz, power in watts, memory, video memory, and a lit column for every thread of your processor.
-- **Show only what you want.** Every theme has switches for the time, date, weather, use, temperatures and memory. Switch one off and the rest moves up to fill the page.
+- **Show only what you want.** The themes have switches for the time, date, weather, use, temperatures and memory. Switch one off and the rest moves up to fill the page.
 - **Your own page.** Drag the clock, temperatures, weather and text where you want them. Pick sizes, colours and a background picture, and save the page as a file to share.
 - **Your own GIF.** Drop it on the window. GIF, moving WebP and moving PNG files work.
 - **Colours.** Every theme comes in 4 or 5 of them.
@@ -101,7 +101,8 @@ class Theme:
 ```
 
 - For a screen on its side, add `draw_wide(self, scene)` that returns a 480 × 320 picture. Without it, your upright page is shown smaller in the middle.
-- [`trx/scene.py`](trx/scene.py) lists everything a theme can show.
+- Add `parts = ("time", "cpu", "cpu_use")` under `name` and the window gets a switch for each. Then draw a part only when `scene.shows("cpu")` is true.
+- [`trx/scene.py`](trx/scene.py) lists everything a theme can show, and the names of the parts.
 - The window shows it live, even without a screen. With the code and Python, `python tools/pictures.py hello` also draws it to `hello.png`.
 - Keep moving things small. A 100 × 100 area can change about 6 times a second.
 - If a theme has a mistake, the app shows the first theme instead and writes the reason in `log.txt`, next to the `themes` folder.
